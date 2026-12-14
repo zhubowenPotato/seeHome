@@ -143,8 +143,13 @@ def main():
         check("按住 W 向北移动", z1 < z0 - 0.5, f"z {z0:.2f} → {z1:.2f}")
 
         # 3. 碰撞（纯逻辑走位，不依赖帧率）。需要 dev 服务（要从 /src 动态导入模块）；
-        #    跑在打包产物上时自动跳过。
-        col = page.evaluate("""async () => {
+        #    跑在打包产物上时自动跳过：先用独立的 HTTP 请求探测模块是否存在，
+        #    不存在就不在页面上发起导入，避免产生 404 干扰后面的"无报错"检查。
+        probe = page.request.get(f"{args.url}/src/game/collision.js")
+        # 打包产物的 SPA 回退会把任意路径返回 index.html（200 + text/html），所以还要看 content-type
+        has_src = probe.status == 200 and "javascript" in (probe.headers.get("content-type", "") or "")
+        col = page.evaluate("""async (hasSrc) => {
+            if (!hasSrc) return { error: '打包产物不提供 /src 源码' };
             let mod;
             try { mod = await import('/src/game/collision.js'); }
             catch (e) { return { error: String(e).slice(0, 80) }; }
@@ -156,7 +161,7 @@ def main():
             return { north: walk(0, 4.2, 0, -1, 300), south: walk(0, 4.2, 0, 1, 300),
                      east: walk(0, 4.2, 1, 0, 300), west: walk(0, 4.2, -1, 0, 300),
                      big: boxes.filter(b => (b.max.x-b.min.x) > 15 && (b.max.z-b.min.z) > 15).length };
-        }""")
+        }""", has_src)
         if "error" in col:
             print("SKIP 碰撞逻辑检查（需要 dev 服务）：" + col["error"])
         else:
