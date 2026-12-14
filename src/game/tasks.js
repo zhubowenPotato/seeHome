@@ -34,10 +34,15 @@ export const TASKS = [
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-export function createChores(totalTime = TOTAL_TIME) {
+/**
+ * @param {number} totalTime 本局时长（秒）
+ * @param {string[]|null} taskIds 只做这些家务；null = 全部
+ */
+export function createChores(totalTime = TOTAL_TIME, taskIds = null) {
   let time, finished, result, step;
 
-  const taskOf = (id) => TASKS.find(t => t.id === id);
+  const list = taskIds ? TASKS.filter(t => taskIds.includes(t.id)) : TASKS;
+  const taskOf = (id) => list.find(t => t.id === id);
   const isDone = (id) => step[id] >= taskOf(id).steps.length;
   const currentStep = (id) => {
     const t = taskOf(id);
@@ -48,14 +53,14 @@ export function createChores(totalTime = TOTAL_TIME) {
     time = totalTime;
     finished = false;
     result = null;
-    step = Object.fromEntries(TASKS.map(t => [t.id, 0]));
+    step = Object.fromEntries(list.map(t => [t.id, 0]));
   }
   reset();
 
   /** 玩家当前位置能触发哪些"当前这一步"，按距离取最近的一个。 */
   function candidates(x, z) {
     const out = [];
-    for (const t of TASKS) {
+    for (const t of list) {
       const s = currentStep(t.id);
       if (!s) continue;
       const p = POI[s.poi];
@@ -77,23 +82,23 @@ export function createChores(totalTime = TOTAL_TIME) {
     if (!c) return [];
     step[c.task.id]++;
     const ev = { taskId: c.task.id, poi: c.step.poi, taskDone: isDone(c.task.id) };
-    if (TASKS.every(t => isDone(t.id))) finish('all');
+    if (list.every(t => isDone(t.id))) finish('all');
     return [ev];
   }
 
   function finish(reason) {
     finished = true;
-    const left = TASKS.filter(t => !isDone(t.id)).length;
-    const done = TASKS.length - left;
+    const left = list.filter(t => !isDone(t.id)).length;
+    const done = list.length - left;
     let grade, title;
     if (reason === 'all' && time >= 60) { grade = '利索'; title = '赶在天黑前收工'; }
     else if (reason === 'all') { grade = '还行'; title = '忙到点灯才收工'; }
     else { grade = '手忙脚乱'; title = `天黑了，还有 ${left} 件没干完`; }
     // 星级：3 = 全部完成且剩 ≥60 秒；2 = 全部完成；1 = 完成一半以上；0 = 其余
-    const stars = reason === 'all' ? (time >= 60 ? 3 : 2) : (done * 2 >= TASKS.length ? 1 : 0);
+    const stars = reason === 'all' ? (time >= 60 ? 3 : 2) : (done * 2 >= list.length ? 1 : 0);
     result = {
       reason, grade, title, stars,
-      done, total: TASKS.length,
+      done, total: list.length,
       used: totalTime - time, left
     };
   }
@@ -106,7 +111,7 @@ export function createChores(totalTime = TOTAL_TIME) {
 
   /** 手上正拿着什么：处于"需要交付"的那一步时才有。 */
   function carrying() {
-    for (const t of TASKS) {
+    for (const t of list) {
       const s = currentStep(t.id);
       if (s?.need) return s.need;
     }
@@ -118,7 +123,7 @@ export function createChores(totalTime = TOTAL_TIME) {
       time, total: totalTime, finished, result,
       dusk: 1 - time / totalTime,                       // 0 = 刚开工，1 = 天黑
       carrying: carrying(),
-      tasks: TASKS.map(t => ({
+      tasks: list.map(t => ({
         id: t.id, name: t.name,
         done: isDone(t.id),
         step: step[t.id], steps: t.steps.length,

@@ -18,6 +18,7 @@ import { createGuide } from './game/guide.js';
 import { createMarkers } from './game/markers.js';
 import { createCameraRig } from './game/cameraRig.js';
 import { createParticles } from './game/particles.js';
+import { createCampaign } from './game/campaign.js';
 
 /** 启动失败时给用户可见的提示，而不是留一个黑屏。 */
 function showError(err) {
@@ -144,10 +145,18 @@ async function start() {
   const BOUNDS = { minX: -10.9, maxX: 10.9, minZ: -11.0, maxZ: 9.0 };
   const input = createInput();
 
-  /* ---------------- 家务循环 ---------------- */
+  /* ---------------- 家务循环与多日进度 ---------------- */
   const settings = createSettings();
-  const chores = createChores();
-  const hud = createHud(() => { restart(); setMode('playing'); });
+  const campaign = createCampaign();
+  // ?day=N 可以直接跳到第 N 天（调试/验证用，不受解锁限制）
+  const urlDay = Number(params.get('day'));
+  if (urlDay >= 1 && urlDay <= campaign.total) campaign.debugSelect(urlDay);
+  let day = campaign.day(campaign.current);
+  let chores = createChores(day.time, day.tasks);
+  const hud = createHud(
+    () => { restart(); setMode('playing'); },
+    () => { campaign.select(Math.min(campaign.total, day.day + 1)); loadDay(campaign.current); openDayIntro(); }
+  );
   const sfx = createSfx();
   sfx.setVolume(settings.volume);
   sfx.setMuted(settings.muted);
@@ -160,7 +169,19 @@ async function start() {
   let fireOn = false;
   let stepDist = 0;
   let best = loadBest();
-  let lastResult = { best: null, isNew: false };
+  let lastResult = { best: null, isNew: false, day: day.day, unlockedNext: false, allDone: false, nextDay: false };
+
+  /** 换到第 n 天：重建家务逻辑（任务子集与时长不同） */
+  function loadDay(n) {
+    day = campaign.day(n);
+    chores = createChores(day.time, day.tasks);
+    restart();
+  }
+
+  function openDayIntro() {
+    menus.setDay(day);
+    menus.show('day', 'title');
+  }
 
   function setMode(next) {
     mode = next;
@@ -186,7 +207,7 @@ async function start() {
     player.root.rotation.y = yaw;
     stepDist = 0;
     wasFinished = false;
-    lastResult = { best, isNew: false };
+    lastResult = { best, isNew: false, day: day.day, unlockedNext: false, allDone: false, nextDay: false };
     hud.invalidate();
     applyDusk(0);
   }
@@ -311,7 +332,10 @@ async function start() {
     settings,
     best,
     pinned: urlQ,
-    onStart: () => { restart(); setMode('playing'); menus.hide(); },
+    campaign,
+    onStart: () => openDayIntro(),
+    onBegin: () => { restart(); setMode('playing'); menus.hide(); },
+    onSelectDay: (n) => { campaign.select(n); loadDay(n); menus.sync(); },
     onResume: () => { setMode('playing'); menus.hide(); },
     onRestart: () => { restart(); setMode('playing'); menus.hide(); },
     onQuality: (q) => chooseQuality(q),
@@ -410,12 +434,20 @@ async function start() {
       if (waveTimer <= 0) { waveTimer = 7; player.playWave?.(); }
     }
 
-    /* 结算：提示音 + 最佳成绩存档 */
+    /* 结算：提示音 + 最佳成绩存档 + 多日进度 */
     const snap = chores.snapshot();
     if (snap.finished && !wasFinished) {
       sfx.settle(snap.result.grade);
-      lastResult = saveBest(snap.result);
-      best = lastResult.best;
+      const saved = saveBest(snap.result);
+      best = saved.best;
+      const rec = campaign.record(day.day, snap.result.stars);
+      lastResult = {
+        best: saved.best, isNew: saved.isNew,
+        day: day.day,
+        unlockedNext: rec.unlockedNext,
+        allDone: rec.allDone,
+        nextDay: rec.unlockedNext && day.day < campaign.total
+      };
       menus.setBest(best);
     }
     wasFinished = snap.finished;
@@ -466,7 +498,7 @@ async function start() {
     colliders: boxes.length,
     boxes,                                      // 仅供自动化验证读取
     followCam,
-    chores,                                     // 家务逻辑（验证用）
+    get chores() { return chores; },              // 家务逻辑（换天会重建，用 getter 取当前实例）
     choreWorld,
     perf,                                        // 帧率与自动降档记录
     sfx,                                          // 音效（stats 供验证读取）
@@ -474,6 +506,8 @@ async function start() {
     guide,
     markers,
     particles,                                  // 粒子池（spawned 计数供验证读取）
+    campaign,                                   // 多日进度
+    get day() { return { day: day.day, title: day.title, tasks: day.tasks, time: day.time }; },
     get playerModel() {                           // 骨骼动画角色是否已载入
       if (!player.model) return null;
       const a = player.model.actions;

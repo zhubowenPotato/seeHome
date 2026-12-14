@@ -27,6 +27,7 @@ def main():
     ap.add_argument("--url", default="http://127.0.0.1:5179")
     ap.add_argument("--shots", default="docs/shots")
     ap.add_argument("--quality", default="low", help="验证用画质档（软件渲染时用 low 更快）")
+    ap.add_argument("--day", type=int, default=3, help="从第几天开始验证（第 3 天是全部 5 件家务）")
     args = ap.parse_args()
     shots = Path(args.shots)
     shots.mkdir(parents=True, exist_ok=True)
@@ -45,7 +46,7 @@ def main():
         page.on("console", lambda m: errors.append("console: " + m.text[:200]) if m.type == "error" else None)
         page.on("response", lambda r: bad.append(f"{r.status} {r.url}") if r.status >= 400 else None)
 
-        page.goto(f"{args.url}/?q={args.quality}", wait_until="load", timeout=60000)
+        page.goto(f"{args.url}/?q={args.quality}&day={args.day}", wait_until="load", timeout=60000)
         page.wait_for_function("window.__ready===true", timeout=240000)
         page.wait_for_timeout(2500)
 
@@ -71,11 +72,23 @@ def main():
         check("标题菜单默认显示",
               page.evaluate("()=>window.__game.mode") == "title"
               and not page.evaluate("()=>document.querySelector('[data-screen=title]').hidden"))
+        check("标题菜单有 5 个天数按钮", page.evaluate("()=>document.querySelectorAll('#days button').length") == 5)
+        check("当前天标题正确", f"第 {args.day} 天" in page.evaluate("()=>document.getElementById('day-title').textContent"),
+              page.evaluate("()=>document.getElementById('day-title').textContent"))
         page.screenshot(path=str(shots / "verify_title.png"))
 
         page.click('button[data-act="start"]')
+        page.wait_for_timeout(800)
+        check("点击开始后显示当天日记",
+              not page.evaluate("()=>document.querySelector('[data-screen=day]').hidden"))
+        check("日记面板内容正确",
+              f"第 {args.day} 天" in page.evaluate("()=>document.getElementById('day-head').textContent")
+              and len(page.evaluate("()=>document.getElementById('day-diary').textContent")) > 10)
+        page.screenshot(path=str(shots / "verify_day.png"))
+
+        page.click('button[data-act="begin"]')
         page.wait_for_timeout(1000)
-        check("点击开始后进入游戏",
+        check("点击开始这一天后进入游戏",
               page.evaluate("()=>window.__game.mode") == "playing"
               and page.evaluate("()=>document.getElementById('menus').hidden"))
         check("任务清单 5 条", page.evaluate("()=>document.querySelectorAll('#tasklist li').length") == 5)
@@ -210,7 +223,30 @@ def main():
         check("粒子反馈已触发", page.evaluate("()=>window.__game.particles.spawned") > 0,
               str(page.evaluate("()=>window.__game.particles.spawned")))
 
-        # 6. 重开
+        # 5c. 多日进度：解锁下一天
+        camp = page.evaluate("()=>JSON.parse(localStorage.getItem('seeHome.campaign')||'null')")
+        check("多日进度已存档", camp is not None and camp.get("unlocked", 0) >= args.day + 1,
+              json.dumps(camp, ensure_ascii=False))
+        check("结算面板出现下一天按钮", not page.evaluate("()=>document.getElementById('next').hidden"))
+        check("结算面板提示解锁", "解锁" in (page.evaluate("()=>document.getElementById('rnote').textContent") or ""))
+
+        page.click("#next")
+        page.wait_for_timeout(900)
+        check("点击下一天进入新一天日记",
+              not page.evaluate("()=>document.querySelector('[data-screen=day]').hidden")
+              and page.evaluate("()=>window.__game.day.day") == args.day + 1,
+              json.dumps(page.evaluate("()=>window.__game.day"), ensure_ascii=False))
+        page.click('button[data-act="begin"]')
+        page.wait_for_timeout(1200)
+        check("新一天可以开始游戏", page.evaluate("()=>window.__game.mode") == "playing")
+
+        # 6. 重开（先做一步家务，确认 R 能把进度清掉）
+        page.evaluate("()=>window.__game.teleport(-3.3,1.6)")
+        page.wait_for_timeout(1000)
+        page.keyboard.press("e")
+        page.wait_for_timeout(1200)
+        s0 = snap()
+        check("新一天可以做家务", any(not t.startswith("0/") for t in s0["tasks"]), str(s0["tasks"]))
         page.keyboard.press("r")
         page.wait_for_timeout(1300)
         s = snap()

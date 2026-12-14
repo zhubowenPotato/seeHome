@@ -55,7 +55,10 @@
   #rgrade{margin:0 0 2px;color:#e0a05c;font-size:15px}
   #rstars{font-size:26px;color:#e0a05c;letter-spacing:4px;margin:0 0 6px}
   #rdetail{margin:0 0 6px;color:#9a8a76;font-size:12.5px}
-  #rbest{margin:0 0 16px;color:#e0a05c;font-size:12.5px}
+  #rbest{margin:0 0 6px;color:#e0a05c;font-size:12.5px}
+  #rnote{margin:0 0 12px;color:#8fae6a;font-size:12.5px}
+  #next{background:#2b211a;color:#e8d9c0;border:1px solid #4a3728;border-radius:6px;
+    padding:7px 18px;font:13px system-ui;cursor:pointer;margin-left:8px}
   #again{background:#e0a05c;color:#1a120c;border:0;border-radius:6px;padding:7px 18px;
     font:13px system-ui;cursor:pointer}
 
@@ -68,6 +71,12 @@
   .screen h2{margin:0 0 12px;font-size:18px;color:#fff}
   .screen .sub{margin:0 0 14px;color:#9a8a76}
   .screen .best{margin:0 0 14px;color:#e0a05c;font-size:12.5px}
+  .screen .daytitle{margin:0 0 8px;color:#e0a05c;font-size:14px}
+  .days{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:0 0 12px}
+  .days button{width:auto;margin:0;padding:4px 9px;font-size:11.5px}
+  .days button.on{background:#e0a05c;color:#1a120c;border-color:#e0a05c}
+  .days button:disabled{opacity:.45;cursor:not-allowed}
+  .screen .diary{margin:0 0 12px;color:#e8d9c0;font-size:14px;line-height:1.8;text-align:left}
   .screen button{display:block;width:100%;margin:8px 0;padding:9px 14px;background:#2b211a;
     color:#e8d9c0;border:1px solid #4a3728;border-radius:6px;font:14px system-ui;cursor:pointer}
   .screen button:hover{border-color:#e0a05c}
@@ -120,7 +129,9 @@
     <p id="rstars"></p>
     <p id="rdetail"></p>
     <p id="rbest"></p>
+    <p id="rnote"></p>
     <button id="again">再来一次（R）</button>
+    <button id="next" hidden>下一天</button>
   </div>
 </div>
 
@@ -129,9 +140,19 @@
     <h1>1995 农家院 · 黄昏</h1>
     <p class="sub">天黑之前，把院子收拾利索</p>
     <p class="best" id="best"></p>
-    <button class="primary" data-act="start">开始游戏</button>
+    <p class="daytitle" id="day-title"></p>
+    <div class="days" id="days"></div>
+    <button class="primary" data-act="start">开始这一天</button>
     <button data-act="help">操作说明</button>
     <button data-act="settings">设置</button>
+  </div>
+
+  <div class="screen" data-screen="day" hidden>
+    <h2 id="day-head"></h2>
+    <p class="diary" id="day-diary"></p>
+    <p class="note" id="day-tasks"></p>
+    <button class="primary" data-act="begin">开始这一天</button>
+    <button data-act="back">返回</button>
   </div>
 
   <div class="screen" data-screen="help" hidden>

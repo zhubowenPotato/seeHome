@@ -7,26 +7,40 @@ const $ = (id) => document.getElementById(id);
 const CARRY_TEXT = { bucket: '手上：一桶水', bundle: '手上：一摞衣服' };
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(Math.max(0, 3 - n));
 
-export function createHud(onRestart) {
+/**
+ * @param {() => void} onRestart 「再来一次」
+ * @param {() => void} onNext    「下一天」
+ */
+export function createHud(onRestart, onNext) {
   const list = $('tasklist');
   $('again').onclick = onRestart;
+  $('next').onclick = onNext;
   let lastKey = '';
   let lastGuide = '';
   let lastArrow = '';
 
-  function showResult(r, fmt, best, isNew) {
+  function showResult(r, fmt, extra) {
     $('rtitle').textContent = r.title;
     $('rgrade').textContent = '评：' + r.grade;
     $('rstars').textContent = stars(r.stars);
     $('rdetail').textContent = `完成 ${r.done}/${r.total} 件 · 用时 ${fmt(r.used)}`;
-    $('rbest').textContent = isNew
+    $('rbest').textContent = extra.isNew
       ? '新纪录！'
-      : (best ? `最佳：${stars(best.stars)} · 用时 ${fmt(best.used)}` : '');
+      : (extra.best ? `最佳：${stars(extra.best.stars)} · 用时 ${fmt(extra.best.used)}` : '');
+    const notes = [];
+    if (extra.allDone) notes.push('五天都过完了，院子收拾利索了。');
+    else if (extra.unlockedNext) notes.push(`解锁了第 ${extra.day + 1} 天`);
+    $('rnote').textContent = notes.join('　');
+    $('next').hidden = !extra.nextDay;
     $('result').hidden = false;
   }
 
   return {
-    /** @param snap tasks.snapshot()  @param prompt tasks.promptAt()  @param extra {best, isNew} */
+    /**
+     * @param snap tasks.snapshot()
+     * @param prompt tasks.promptAt()
+     * @param extra { best, isNew, day, unlockedNext, allDone, nextDay }
+     */
     render(snap, prompt, fmt, extra = {}) {
       const key = [
         snap.tasks.map(t => t.step).join(','),
@@ -54,7 +68,7 @@ export function createHud(onRestart) {
       p.hidden = !prompt;
       if (prompt) p.textContent = prompt.text;
 
-      if (snap.finished && snap.result) showResult(snap.result, fmt, extra.best, extra.isNew);
+      if (snap.finished && snap.result) showResult(snap.result, fmt, extra);
       else $('result').hidden = true;
     },
 
