@@ -11,6 +11,12 @@ import { collectColliders, resolveCircle } from './game/collision.js';
 import { createChores, TOTAL_TIME } from './game/tasks.js';
 import { createChoreWorld } from './game/choreWorld.js';
 import { createHud } from './ui/hud.js';
+import { createMenus } from './ui/menus.js';
+import { createSfx } from './audio/sfx.js';
+import { createSettings, loadBest, saveBest, isTutorialDone, markTutorialDone } from './game/settings.js';
+import { createGuide } from './game/guide.js';
+import { createMarkers } from './game/markers.js';
+import { createCameraRig } from './game/cameraRig.js';
 
 /** 启动失败时给用户可见的提示，而不是留一个黑屏。 */
 function showError(err) {
@@ -130,16 +136,47 @@ async function start() {
   const input = createInput();
 
   /* ---------------- 家务循环 ---------------- */
+  const settings = createSettings();
   const chores = createChores();
-  const hud = createHud(() => restart());
+  const hud = createHud(() => { restart(); setMode('playing'); });
+  const sfx = createSfx();
+  sfx.setVolume(settings.volume);
+  sfx.setMuted(settings.muted);
+  const guide = createGuide({ firstRun: !isTutorialDone() });
+  const markers = createMarkers(scene);
+  const cameraRig = createCameraRig(camera, controls, boxes);
+  let mode = 'title';                 // 'title' | 'playing' | 'paused'
   let yaw = player.root.rotation.y;
+  let wasFinished = false;
+  let fireOn = false;
+  let stepDist = 0;
+  let best = loadBest();
+  let lastResult = { best: null, isNew: false };
+
+  function setMode(next) {
+    mode = next;
+    document.body.classList.toggle('title', mode === 'title');
+    controls.autoRotate = mode === 'title';
+    controls.autoRotateSpeed = 0.5;
+    if (mode !== 'playing') { hud.setGuide(''); hud.setArrow(null); }
+  }
+
+  // 浏览器要求用户手势后才能出声：首次按键/点击时解锁
+  const unlockAudio = () => sfx.unlock();
+  addEventListener('keydown', unlockAudio, { once: true });
+  addEventListener('pointerdown', unlockAudio, { once: true });
 
   function restart() {
     chores.restart();
     choreWorld.reset();
+    sfx.setFire(false);
+    fireOn = false;
     player.root.position.set(START.x, 0, START.z);
     yaw = Math.PI;
     player.root.rotation.y = yaw;
+    stepDist = 0;
+    wasFinished = false;
+    lastResult = { best, isNew: false };
     hud.invalidate();
     applyDusk(0);
   }
@@ -188,9 +225,10 @@ async function start() {
      （高 → 中 → 低），只降不升，避免来回抖动。手动点画质按钮或带 ?q= 会关闭自动。 */
   const ORDER = ['high', 'med', 'low'];
   const LABEL = { high: '高', med: '中', low: '低' };
+  const urlQ = params.get('q');
   const perf = {
     quality: 'high',
-    auto: !params.get('q'),
+    auto: !urlQ && settings.quality === 'auto',
     fps: 0,
     frames: 0,
     acc: 0,
@@ -201,7 +239,9 @@ async function start() {
   };
   function noteAuto(text) {
     const el = document.getElementById('auto');
-    if (el) { el.hidden = false; el.textContent = text; }
+    if (!el) return;
+    el.hidden = !text;
+    el.textContent = text;
   }
   function trackPerf(now) {
     const real = (now - perf.last) / 1000;
@@ -225,16 +265,44 @@ async function start() {
     noteAuto(`帧率偏低（${perf.fps.toFixed(0)} fps），已自动降到「${LABEL[perf.quality]}」画质`);
   }
 
-  document.querySelectorAll('#q button').forEach(b => {
-    b.onclick = () => {
-      perf.auto = false;                            // 手动选择后不再自动降档
-      perf.quality = b.dataset.q;
-      setQuality(b.dataset.q);
-      noteAuto('已手动固定画质，自动降档关闭');
-    };
+  /** 应用画质设置：'auto' 从高画质起步并允许自动降档，否则固定档位 */
+  function applyQualitySetting(q, { silent = false } = {}) {
+    if (q === 'auto') {
+      perf.auto = true;
+      perf.quality = 'high';
+      setQuality('high');
+      if (!silent) noteAuto('自动画质：帧率偏低时会自动降档');
+    } else {
+      perf.auto = false;
+      perf.quality = q;
+      setQuality(q);
+      if (!silent) noteAuto('');
+    }
+  }
+
+  function chooseQuality(q) {
+    settings.setQuality(q);
+    applyQualitySetting(q);
+    menus.clearPinned();
+  }
+
+  document.querySelectorAll('#q button').forEach(b => { b.onclick = () => chooseQuality(b.dataset.q); });
+
+  const menus = createMenus({
+    settings,
+    best,
+    pinned: urlQ,
+    onStart: () => { restart(); setMode('playing'); menus.hide(); },
+    onResume: () => { setMode('playing'); menus.hide(); },
+    onRestart: () => { restart(); setMode('playing'); menus.hide(); },
+    onQuality: (q) => chooseQuality(q),
+    onVolume: (v) => { settings.setVolume(v); sfx.setVolume(v); },
+    onMuted: (m) => { settings.setMuted(m); sfx.setMuted(m); }
   });
-  perf.quality = params.get('q') ?? 'high';
-  setQuality(perf.quality);
+
+  applyQualitySetting(urlQ ?? settings.quality, { silent: true });
+  setMode('title');
+  menus.show('title');
 
   addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -247,58 +315,114 @@ async function start() {
   const clock = new THREE.Clock();
   const fwd = new THREE.Vector3(), right = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0);
-  const offset = new THREE.Vector3(), goal = new THREE.Vector3();
+  const offset = new THREE.Vector3(), goal = new THREE.Vector3(), proj = new THREE.Vector3();
   let elapsed = 0;
 
   renderer.setAnimationLoop(() => {
     trackPerf(performance.now());
     const dt = Math.min(clock.getDelta(), 0.05);
-    for (const m of props.userData.mixers ?? []) m.update(dt);
-
-    /* 操控：方向相对相机朝向 */
-    const ax = input.axis();
-    let vx = 0, vz = 0;
-    if (ax.x || ax.z) {
-      camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
-      right.crossVectors(fwd, UP);
-      vx = fwd.x * ax.z + right.x * ax.x;
-      vz = fwd.z * ax.z + right.z * ax.x;
-      const len = Math.hypot(vx, vz) || 1;
-      vx /= len; vz /= len;
-    }
-    const speed = (vx || vz) ? (input.running ? 4.2 : 2.1) : 0;
     const pos = player.root.position;
-    if (speed > 0) {
-      const r = resolveCircle(pos.x + vx * speed * dt, pos.z + vz * speed * dt, player.radius, boxes);
-      pos.x = Math.min(BOUNDS.maxX, Math.max(BOUNDS.minX, r.x));
-      pos.z = Math.min(BOUNDS.maxZ, Math.max(BOUNDS.minZ, r.z));
-      // 平滑转向移动方向
-      let d = Math.atan2(vx, vz) - yaw;
-      d = Math.atan2(Math.sin(d), Math.cos(d));
-      yaw += d * Math.min(1, dt * 12);
-      player.root.rotation.y = yaw;
+    const playing = mode === 'playing';
+    const paused = mode === 'paused';
+
+    /* Esc：暂停 / 继续（结算后不再暂停） */
+    if (input.wasPressed('pause')) {
+      if (mode === 'playing' && !chores.finished) { setMode('paused'); menus.show('pause'); }
+      else if (mode === 'paused') { setMode('playing'); menus.hide(); }
+    }
+
+    if (!paused) for (const m of props.userData.mixers ?? []) m.update(dt);
+
+    let speed = 0;
+    if (playing) {
+      /* 操控：方向相对相机朝向（结算后冻结移动） */
+      const frozen = chores.finished;
+      const ax = input.axis();
+      let vx = 0, vz = 0;
+      if (!frozen && (ax.x || ax.z)) {
+        camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+        right.crossVectors(fwd, UP);
+        vx = fwd.x * ax.z + right.x * ax.x;
+        vz = fwd.z * ax.z + right.z * ax.x;
+        const len = Math.hypot(vx, vz) || 1;
+        vx /= len; vz /= len;
+      }
+      speed = (vx || vz) ? (input.running ? 4.2 : 2.1) : 0;
+      if (speed > 0) {
+        const px = pos.x, pz = pos.z;
+        const r = resolveCircle(pos.x + vx * speed * dt, pos.z + vz * speed * dt, player.radius, boxes);
+        pos.x = Math.min(BOUNDS.maxX, Math.max(BOUNDS.minX, r.x));
+        pos.z = Math.min(BOUNDS.maxZ, Math.max(BOUNDS.minZ, r.z));
+        // 脚步：每走约 0.7 米响一次
+        stepDist += Math.hypot(pos.x - px, pos.z - pz);
+        if (stepDist >= 0.7) { stepDist = 0; sfx.step(input.running); }
+        // 平滑转向移动方向
+        let d = Math.atan2(vx, vz) - yaw;
+        d = Math.atan2(Math.sin(d), Math.cos(d));
+        yaw += d * Math.min(1, dt * 12);
+        player.root.rotation.y = yaw;
+      }
+
+      /* 家务：交互、计时 */
+      elapsed += dt;
+      chores.update(dt);
+      if (input.wasPressed('interact')) {
+        for (const ev of chores.interact(pos.x, pos.z)) {
+          choreWorld.apply(ev);
+          sfx.interact();
+          if (ev.poi === 'stove') { fireOn = true; sfx.setFire(true); }
+          if (guide.firstRun) { guide.finishTutorial(); markTutorialDone(); }
+        }
+      }
+      if (input.wasPressed('restart')) restart();
+      if (fireOn && Math.random() < dt * 7) sfx.crackle();
     }
     player.animate(dt, speed);
 
-    /* 家务：交互、天色、结算 */
-    elapsed += dt;
-    chores.update(dt);
-    if (input.wasPressed('interact')) {
-      for (const ev of chores.interact(pos.x, pos.z)) choreWorld.apply(ev);
-    }
-    if (input.wasPressed('restart')) restart();
+    /* 结算：提示音 + 最佳成绩存档 */
     const snap = chores.snapshot();
+    if (snap.finished && !wasFinished) {
+      sfx.settle(snap.result.grade);
+      lastResult = saveBest(snap.result);
+      best = lastResult.best;
+      menus.setBest(best);
+    }
+    wasFinished = snap.finished;
+
     applyDusk(snap.dusk);
-    choreWorld.update(dt, elapsed);
-    hud.render(snap, chores.promptAt(pos.x, pos.z), chores.fmt);
+    if (!paused) choreWorld.update(dt, elapsed);
+
+    /* 目标提示、世界标记、屏幕方向箭头 */
+    const showTargets = playing && !snap.finished;
+    const g = guide.compute(snap, pos.x, pos.z);
+    markers.update(dt, showTargets ? g.targets : []);
+    hud.setGuide(showTargets ? g.text : '');
+    if (showTargets && g.nearest) {
+      proj.set(g.nearest.x, 1.2, g.nearest.z).project(camera);
+      const behind = proj.z > 1;
+      const onScreen = !behind && Math.abs(proj.x) < 0.9 && Math.abs(proj.y) < 0.88;
+      if (onScreen) {
+        hud.setArrow(null);
+      } else {
+        let x = proj.x, y = proj.y;
+        if (behind) { x = -x; y = -y; }
+        const k = 0.86 / Math.max(Math.abs(x), Math.abs(y), 1e-3);
+        hud.setArrow({ x: x * k, y: y * k, angle: Math.atan2(y, x), dist: g.nearest.d });
+      }
+    } else {
+      hud.setArrow(null);
+    }
+
+    hud.render(snap, playing ? chores.promptAt(pos.x, pos.z) : null, chores.fmt, lastResult);
     input.endFrame();
 
-    /* 相机跟随：目标点跟着角色，保留鼠标拖动环绕 */
+    /* 相机跟随 + 避障：目标点跟着角色，保留鼠标拖动环绕 */
     if (followCam) {
       offset.subVectors(camera.position, controls.target);
       goal.set(pos.x, 1.25, pos.z);
       controls.target.lerp(goal, 1 - Math.exp(-dt * 10));
       camera.position.copy(controls.target).add(offset);
+      cameraRig.update(dt);
     }
 
     controls.update();
@@ -314,6 +438,13 @@ async function start() {
     chores,                                     // 家务逻辑（验证用）
     choreWorld,
     perf,                                        // 帧率与自动降档记录
+    sfx,                                          // 音效（stats 供验证读取）
+    settings,
+    guide,
+    markers,
+    get mode() { return mode; },                 // 'title' | 'playing' | 'paused'
+    get menu() { return menus.current; },
+    get best() { return best; },
     teleport: (x, z) => player.root.position.set(x, 0, z)   // 仅供自动化验证
   };
 }

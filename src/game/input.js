@@ -1,5 +1,5 @@
 /**
- * 键盘输入：WASD / 方向键移动，Shift 快走，E / 空格 交互，R 重开。
+ * 键盘输入：WASD / 方向键移动，Shift 快走，E / 空格 交互，R 重开，Esc 暂停。
  * 用 code 而不是 key，避开中文输入法与大小写问题。
  */
 const KEYS = {
@@ -9,10 +9,13 @@ const KEYS = {
   right: ['KeyD', 'ArrowRight'],
   run: ['ShiftLeft', 'ShiftRight'],
   interact: ['KeyE', 'Space'],
-  restart: ['KeyR']
+  restart: ['KeyR'],
+  pause: ['Escape']
 };
 
-const HANDLED = new Set(Object.values(KEYS).flat());
+// 只拦截方向键（避免滚动页面）。空格 / Esc / E / R 不拦截，
+// 否则会破坏菜单按钮的键盘操作（空格、回车激活按钮）。
+const HANDLED = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
 export function createInput(target = window) {
   const down = new Set();

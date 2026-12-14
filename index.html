@@ -33,27 +33,66 @@
   #tasklist em{font-style:normal;color:#9a8a76;font-size:11.5px;margin-left:6px}
   #carry{margin-top:8px;padding-top:6px;border-top:1px solid #2e2723;color:#e0a05c;font-size:12px}
 
+  /* 目标提示条与方向箭头 */
+  #guide{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:6;
+    background:rgba(20,16,14,.78);border:1px solid #4a3728;color:#f0e2c8;border-radius:8px;
+    padding:6px 16px;font-size:13.5px;max-width:56vw;text-align:center}
+  #arrow{position:fixed;z-index:6;transform:translate(-50%,-50%);text-align:center;
+    color:#ffc878;pointer-events:none}
+  #arrow .tip{font-size:22px;line-height:1}
+  #arrow .dist{font-size:11.5px;color:#e8d9c0}
+
   #prompt{position:fixed;left:50%;bottom:13%;transform:translateX(-50%);z-index:6;
     background:rgba(20,16,14,.82);border:1px solid #e0a05c;color:#fff;border-radius:20px;
     padding:7px 18px;font-size:14px}
 
+  /* 结算 */
   #result{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
     background:rgba(10,8,7,.62)}
   #result .box{background:#1c1613;border:1px solid #4a3728;border-radius:10px;padding:22px 30px;
     text-align:center;min-width:280px}
   #result h2{margin:0 0 6px;font-size:19px;color:#fff}
-  #rgrade{margin:0 0 6px;color:#e0a05c;font-size:15px}
-  #rdetail{margin:0 0 16px;color:#9a8a76;font-size:12.5px}
+  #rgrade{margin:0 0 2px;color:#e0a05c;font-size:15px}
+  #rstars{font-size:26px;color:#e0a05c;letter-spacing:4px;margin:0 0 6px}
+  #rdetail{margin:0 0 6px;color:#9a8a76;font-size:12.5px}
+  #rbest{margin:0 0 16px;color:#e0a05c;font-size:12.5px}
   #again{background:#e0a05c;color:#1a120c;border:0;border-radius:6px;padding:7px 18px;
     font:13px system-ui;cursor:pointer}
+
+  /* 菜单 */
+  #menus{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;
+    background:rgba(10,8,7,.55)}
+  .screen{background:#1c1613;border:1px solid #4a3728;border-radius:12px;padding:26px 34px;
+    min-width:330px;max-width:440px;text-align:center}
+  .screen h1{margin:0 0 4px;font-size:24px;color:#fff}
+  .screen h2{margin:0 0 12px;font-size:18px;color:#fff}
+  .screen .sub{margin:0 0 14px;color:#9a8a76}
+  .screen .best{margin:0 0 14px;color:#e0a05c;font-size:12.5px}
+  .screen button{display:block;width:100%;margin:8px 0;padding:9px 14px;background:#2b211a;
+    color:#e8d9c0;border:1px solid #4a3728;border-radius:6px;font:14px system-ui;cursor:pointer}
+  .screen button:hover{border-color:#e0a05c}
+  .screen button.primary{background:#e0a05c;color:#1a120c;border-color:#e0a05c}
+  .screen .row{display:flex;align-items:center;justify-content:space-between;gap:14px;
+    margin:12px 0;text-align:left}
+  #set-q{display:flex;gap:6px}
+  #set-q button{width:auto;margin:0;padding:4px 10px;font-size:12px}
+  #set-q button.on{background:#e0a05c;color:#1a120c;border-color:#e0a05c}
+  #set-vol{width:160px}
+  .screen table{width:100%;border-collapse:collapse;margin:8px 0 14px;text-align:left}
+  .screen td{padding:4px 6px;border-bottom:1px solid #2e2723;vertical-align:top}
+  .screen td:first-child{color:#e0a05c;white-space:nowrap}
+  .screen p.note{margin:0 0 14px;color:#9a8a76;font-size:12.5px;text-align:left}
+
+  /* 标题界面隐藏游戏内 HUD */
+  body.title #hud,body.title #tasks,body.title #guide,body.title #prompt,body.title #arrow{display:none}
   [hidden]{display:none !important}
 </style>
 </head>
-<body>
+<body class="title">
 <canvas id="c"></canvas>
 <div id="hud">
   <b>1995 农家院 · 黄昏</b>　低模几何 + 黄昏光照<br>
-  <span class="dim">WASD / 方向键 移动 · Shift 快走 · 拖动转视角 · 滚轮缩放</span>
+  <span class="dim">WASD / 方向键 移动 · Shift 快走 · E 交互 · Esc 暂停</span>
   <div class="q" id="q">
     <button data-q="low">低</button>
     <button data-q="med">中</button>
@@ -70,14 +109,70 @@
   <div id="carry" hidden></div>
 </div>
 
+<div id="guide" hidden></div>
+<div id="arrow" hidden><div class="tip">➤</div><div class="dist"></div></div>
 <div id="prompt" hidden></div>
 
 <div id="result" hidden>
   <div class="box">
     <h2 id="rtitle"></h2>
     <p id="rgrade"></p>
+    <p id="rstars"></p>
     <p id="rdetail"></p>
+    <p id="rbest"></p>
     <button id="again">再来一次（R）</button>
+  </div>
+</div>
+
+<div id="menus">
+  <div class="screen" data-screen="title" hidden>
+    <h1>1995 农家院 · 黄昏</h1>
+    <p class="sub">天黑之前，把院子收拾利索</p>
+    <p class="best" id="best"></p>
+    <button class="primary" data-act="start">开始游戏</button>
+    <button data-act="help">操作说明</button>
+    <button data-act="settings">设置</button>
+  </div>
+
+  <div class="screen" data-screen="help" hidden>
+    <h2>操作说明</h2>
+    <table>
+      <tr><td>W A S D / 方向键</td><td>移动（方向相对镜头）</td></tr>
+      <tr><td>Shift</td><td>快走</td></tr>
+      <tr><td>E / 空格</td><td>交互</td></tr>
+      <tr><td>R</td><td>重开一局</td></tr>
+      <tr><td>Esc</td><td>暂停 / 继续</td></tr>
+      <tr><td>鼠标拖动 / 滚轮</td><td>环绕视角 / 缩放</td></tr>
+    </table>
+    <p class="note">天黑前做完 5 件家务：挑水、收衣服、喂鸭、生火、关院门。
+      走到发光标记处按 E 即可。全部做完越早，星级越高。</p>
+    <button data-act="back">返回</button>
+  </div>
+
+  <div class="screen" data-screen="settings" hidden>
+    <h2>设置</h2>
+    <div class="row">
+      <span>画质</span>
+      <div id="set-q">
+        <button data-q="auto">自动</button>
+        <button data-q="low">低</button>
+        <button data-q="med">中</button>
+        <button data-q="high">高</button>
+      </div>
+    </div>
+    <div class="row"><span>音量</span><input type="range" id="set-vol" min="0" max="100" step="1"></div>
+    <div class="row"><span>静音</span><input type="checkbox" id="set-mute"></div>
+    <p class="note">自动画质会在帧率偏低时逐级降档（高 → 中 → 低）。</p>
+    <p class="note" id="set-note" hidden></p>
+    <button data-act="back">返回</button>
+  </div>
+
+  <div class="screen" data-screen="pause" hidden>
+    <h2>已暂停</h2>
+    <button class="primary" data-act="resume">继续</button>
+    <button data-act="restart">重新开始</button>
+    <button data-act="help">操作说明</button>
+    <button data-act="settings">设置</button>
   </div>
 </div>
 

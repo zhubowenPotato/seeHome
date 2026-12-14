@@ -65,12 +65,52 @@ def main():
                 return e.hidden ? null : e.textContent;
             }""")
 
-        # 1. 启动与 HUD
+        # 1. 启动、标题菜单与 HUD
         check("启动无报错", not errors, "; ".join(errors[:3]))
         check("无 4xx/5xx", not bad, "; ".join(bad[:3]))
+        check("标题菜单默认显示",
+              page.evaluate("()=>window.__game.mode") == "title"
+              and not page.evaluate("()=>document.querySelector('[data-screen=title]').hidden"))
+        page.screenshot(path=str(shots / "verify_title.png"))
+
+        page.click('button[data-act="start"]')
+        page.wait_for_timeout(1000)
+        check("点击开始后进入游戏",
+              page.evaluate("()=>window.__game.mode") == "playing"
+              and page.evaluate("()=>document.getElementById('menus').hidden"))
         check("任务清单 5 条", page.evaluate("()=>document.querySelectorAll('#tasklist li').length") == 5)
         check("倒计时显示", "后天黑" in page.evaluate("()=>document.getElementById('clocktext').textContent"))
+        check("目标标记已显示", page.evaluate("()=>window.__game.markers.visibleCount") >= 1)
+        guide_text = page.evaluate("()=>document.getElementById('guide').textContent") or ""
+        check("目标提示条有文字", guide_text.startswith("目标："), guide_text)
+        check("首局带按键提示", "WASD" in guide_text, guide_text)
         page.screenshot(path=str(shots / "verify_start.png"))
+
+        # 1b. 暂停与设置
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(800)
+        t1 = snap()["time"]
+        page.wait_for_timeout(2500)
+        t2 = snap()["time"]
+        check("Esc 暂停后计时停止",
+              page.evaluate("()=>window.__game.mode") == "paused" and abs(t2 - t1) < 0.05,
+              f"{t1} → {t2}")
+        check("暂停菜单可见", not page.evaluate("()=>document.querySelector('[data-screen=pause]').hidden"))
+
+        page.click('.screen[data-screen="pause"] button[data-act="settings"]')
+        page.wait_for_timeout(400)
+        page.click('#set-q button[data-q="low"]')
+        page.wait_for_timeout(600)
+        saved = page.evaluate("()=>JSON.parse(localStorage.getItem('seeHome.settings')||'{}')")
+        check("设置里切画质生效并存档",
+              page.evaluate("()=>window.__game.perf.quality") == "low" and saved.get("quality") == "low",
+              json.dumps(saved, ensure_ascii=False))
+        page.click('.screen[data-screen="settings"] button[data-act="back"]')
+        page.wait_for_timeout(400)
+        check("从设置返回暂停菜单", not page.evaluate("()=>document.querySelector('[data-screen=pause]').hidden"))
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(800)
+        check("再按 Esc 继续游戏", page.evaluate("()=>window.__game.mode") == "playing")
 
         # 2. WASD
         z0 = page.evaluate("()=>window.__game.player.z()")
@@ -122,6 +162,10 @@ def main():
             page.keyboard.press("e")
             page.wait_for_timeout(1300)
             check(f"交互点 {name} 出现提示", pr is not None and pr.startswith("按 E"), str(pr))
+            if name == "well":
+                check("首次交互后新手引导结束",
+                      not page.evaluate("()=>window.__game.guide.firstRun")
+                      and page.evaluate("()=>localStorage.getItem('seeHome.tutorial')") == "done")
             if name == "line":
                 page.screenshot(path=str(shots / "verify_mid.png"))
 
@@ -130,8 +174,28 @@ def main():
         check("5 件家务全部完成", s["finished"] and s["result"] and s["result"]["done"] == 5, json.dumps(s["result"], ensure_ascii=False))
         check("结算面板可见", page.evaluate("()=>!document.getElementById('result').hidden"))
         check("结算文案正确", page.evaluate("()=>document.getElementById('rgrade').textContent") == "评：利索")
+        check("结算显示三星", page.evaluate("()=>document.getElementById('rstars').textContent") == "★★★")
+        best = page.evaluate("()=>JSON.parse(localStorage.getItem('seeHome.best')||'null')")
+        check("最佳成绩已存档", best is not None and best.get("stars") == 3, json.dumps(best, ensure_ascii=False))
+        check("结算面板显示新纪录", "新纪录" in (page.evaluate("()=>document.getElementById('rbest').textContent") or ""))
+        check("目标标记已全部隐藏", page.evaluate("()=>window.__game.markers.visibleCount") == 0)
         check("表现状态正确", w["vatWater"] and w["grain"] and w["flame"] and not w["cloths"][0], json.dumps(w, ensure_ascii=False))
         page.screenshot(path=str(shots / "verify_done.png"))
+
+        # 5b. 结算后冻结移动 + 音效事件
+        z_before = page.evaluate("()=>window.__game.player.z()")
+        page.keyboard.down("w")
+        page.wait_for_timeout(4000)
+        page.keyboard.up("w")
+        page.wait_for_timeout(600)
+        z_after = page.evaluate("()=>window.__game.player.z()")
+        check("结算后角色不再移动", abs(z_after - z_before) < 0.05, f"z {z_before:.2f} → {z_after:.2f}")
+
+        a = page.evaluate("()=>window.__game.sfx.stats")
+        check("脚步音效已触发", a["steps"] >= 1, json.dumps(a))
+        check("交互音效已触发", a["interact"] >= 7, json.dumps(a))
+        check("灶火音效已触发", a["fire"] >= 1, json.dumps(a))
+        check("结算提示音已触发", a["settle"] >= 1, json.dumps(a))
 
         # 6. 重开
         page.keyboard.press("r")
@@ -143,12 +207,16 @@ def main():
         check("R 重开隐藏结算面板", page.evaluate("()=>document.getElementById('result').hidden"))
         check("R 重开角色回起点", abs(page.evaluate("()=>window.__game.player.z()") - 4.2) < 0.2)
 
-        # 7. 超时结算
+        # 7. 超时结算（轮询等待，不依赖帧率）
         page.evaluate("()=>window.__game.chores.setTime(0.3)")
-        page.wait_for_timeout(2500)
+        page.wait_for_function("()=>window.__game.chores.finished", timeout=60000)
+        page.wait_for_timeout(1200)                      # 等 HUD 渲染结算面板
         s = snap()
         check("超时进入结算", s["finished"] and s["result"]["reason"] == "timeout")
         check("超时评级", page.evaluate("()=>document.getElementById('rgrade').textContent") == "评：手忙脚乱")
+        check("超时为零星", page.evaluate("()=>document.getElementById('rstars').textContent") == "☆☆☆")
+        best2 = page.evaluate("()=>JSON.parse(localStorage.getItem('seeHome.best')||'null')")
+        check("较差成绩不覆盖最佳", best2 is not None and best2.get("stars") == 3, json.dumps(best2, ensure_ascii=False))
         page.screenshot(path=str(shots / "verify_timeout.png"))
 
         check("全程无报错", not errors, "; ".join(errors[:3]))

@@ -84,13 +84,16 @@ export function createChores(totalTime = TOTAL_TIME) {
   function finish(reason) {
     finished = true;
     const left = TASKS.filter(t => !isDone(t.id)).length;
+    const done = TASKS.length - left;
     let grade, title;
     if (reason === 'all' && time >= 60) { grade = '利索'; title = '赶在天黑前收工'; }
     else if (reason === 'all') { grade = '还行'; title = '忙到点灯才收工'; }
     else { grade = '手忙脚乱'; title = `天黑了，还有 ${left} 件没干完`; }
+    // 星级：3 = 全部完成且剩 ≥60 秒；2 = 全部完成；1 = 完成一半以上；0 = 其余
+    const stars = reason === 'all' ? (time >= 60 ? 3 : 2) : (done * 2 >= TASKS.length ? 1 : 0);
     result = {
-      reason, grade, title,
-      done: TASKS.length - left, total: TASKS.length,
+      reason, grade, title, stars,
+      done, total: TASKS.length,
       used: totalTime - time, left
     };
   }
@@ -126,6 +129,8 @@ export function createChores(totalTime = TOTAL_TIME) {
 
   return {
     update, promptAt, interact, snapshot, restart: reset, fmt,
+    /** 本局是否已结算（结算后主循环会冻结角色移动） */
+    get finished() { return finished; },
     /** 仅供自动化验证：直接把剩余时间拨到 t 秒 */
     setTime(t) { time = Math.max(0, Math.min(totalTime, t)); }
   };
