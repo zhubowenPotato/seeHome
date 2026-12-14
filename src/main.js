@@ -6,7 +6,7 @@ import { buildCourtyard } from './world/courtyard.js';
 import { buildNature } from './world/nature.js';
 import { loadProps } from './world/props.js';
 import { createInput } from './game/input.js';
-import { createPlayer } from './game/player.js';
+import { createPlayer, attachPlayerModel } from './game/player.js';
 import { collectColliders, resolveCircle } from './game/collision.js';
 import { createChores, TOTAL_TIME } from './game/tasks.js';
 import { createChoreWorld } from './game/choreWorld.js';
@@ -126,6 +126,13 @@ async function start() {
   player.root.position.set(START.x, 0, START.z);
   player.root.rotation.y = Math.PI;            // 面朝北屋（-Z）
   scene.add(player.root);
+
+  // 载入带骨骼动画的 CC0 角色（Quaternius Farmer）；失败则保留程序化角色
+  try {
+    await attachPlayerModel(player, '/assets/models/farmer.gltf');
+  } catch (e) {
+    console.warn('角色模型加载失败，改用程序化角色：', e.message);
+  }
 
   const choreWorld = createChoreWorld({ yard, player });   // 水缸、灶火、手上的东西
   scene.add(choreWorld.group);
@@ -370,6 +377,7 @@ async function start() {
         for (const ev of chores.interact(pos.x, pos.z)) {
           choreWorld.apply(ev);
           sfx.interact();
+          player.playInteract?.();
           if (ev.poi === 'stove') { fireOn = true; sfx.setFire(true); }
           if (guide.firstRun) { guide.finishTutorial(); markTutorialDone(); }
         }
@@ -442,6 +450,17 @@ async function start() {
     settings,
     guide,
     markers,
+    get playerModel() {                           // 骨骼动画角色是否已载入
+      if (!player.model) return null;
+      const a = player.model.actions;
+      const w = (n) => (a[n] ? +a[n].getEffectiveWeight().toFixed(2) : 0);
+      return {
+        clips: player.model.clips,
+        hand: !!player.anchors?.hand,
+        chest: !!player.anchors?.chest,
+        weights: { idle: w('Idle'), walk: w('Walk'), run: w('Run'), interact: w('Interact') }
+      };
+    },
     get mode() { return mode; },                 // 'title' | 'playing' | 'paused'
     get menu() { return menus.current; },
     get best() { return best; },

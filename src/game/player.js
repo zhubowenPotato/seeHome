@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /**
  * 程序化角色（1995 农家院的"爷爷"）：胶囊躯干 + 头 + 鸭舌帽 + 可摆动的四肢。
  * 不用 AI 生成模型（授权未证），全部代码生成，动画也是程序化的。
+ * 这是兜底角色；正常情况下会被 attachPlayerModel() 载入的 CC0 骨骼动画角色替换。
  */
 
 const MAT = {
@@ -96,5 +98,91 @@ export function createPlayer() {
       : Math.sin(performance.now() / 900) * 0.004;
   }
 
-  return { root, animate, radius: 0.32, height: 1.7 };
+  return { root, body, animate, radius: 0.32, height: 1.7, model: null, anchors: null, playInteract: null };
+}
+
+/**
+ * 换成带骨骼动画的 CC0 角色模型（Quaternius Ultimate Modular Men Pack 的 Farmer）。
+ * 加载成功后接管 animate()，并暴露 anchors（手、胸口）供手持物挂载；
+ * 加载失败时调用方保留程序化角色即可。
+ *
+ * @param {object} player createPlayer() 的返回值
+ * @param {string} url     glTF 地址
+ * @param {number} height  目标身高（米）
+ */
+export async function attachPlayerModel(player, url, { height = 1.7 } = {}) {
+  const gltf = await new GLTFLoader().loadAsync(url);
+  const model = gltf.scene;
+
+  // 归一化：按目标身高缩放，脚底落在 y=0
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
+  model.scale.setScalar(height / Math.max(size.y, 1e-6));
+  model.updateMatrixWorld(true);
+  model.position.y -= new THREE.Box3().setFromObject(model).min.y;
+  model.traverse(o => {
+    if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
+    if (o.material) o.material.envMapIntensity = 0.9;
+  });
+
+  player.body.visible = false;          // 隐藏程序化身体
+  player.root.add(model);
+
+  const mixer = new THREE.AnimationMixer(model);
+  const actions = {};
+  for (const clip of gltf.animations) actions[clip.name] = mixer.clipAction(clip);
+
+  const idle = actions.Idle, walk = actions.Walk, run = actions.Run, interact = actions.Interact;
+  if (!idle || !walk || !run) throw new Error('模型缺少 Idle/Walk/Run 动画');
+
+  for (const a of [idle, walk, run]) { a.play(); a.setEffectiveWeight(0); }
+  idle.setEffectiveWeight(1);
+  walk.timeScale = 1.4;                  // 走路速度 2.1 m/s，跑步 4.2 m/s
+  run.timeScale = 1.25;
+
+  const w = { idle: 1, walk: 0, run: 0 };
+  let interacting = false;
+  mixer.addEventListener('finished', (e) => {
+    if (e.action !== interact) return;
+    interacting = false;
+    interact.setEffectiveWeight(0);
+  });
+
+  player.animate = (dt, moveSpeed) => {
+    mixer.update(dt);
+    const moving = moveSpeed > 0.05;
+    const runFactor = moving ? THREE.MathUtils.clamp((moveSpeed - 2.6) / 1.2, 0, 1) : 0;
+    const k = Math.min(1, dt * 10);
+    w.idle += ((moving ? 0 : 1) - w.idle) * k;
+    w.walk += ((moving ? 1 - runFactor : 0) - w.walk) * k;
+    w.run  += ((moving ? runFactor : 0) - w.run) * k;
+    if (interacting) {
+      idle.setEffectiveWeight(0); walk.setEffectiveWeight(0); run.setEffectiveWeight(0);
+    } else {
+      idle.setEffectiveWeight(w.idle);
+      walk.setEffectiveWeight(w.walk);
+      run.setEffectiveWeight(w.run);
+    }
+  };
+
+  player.playInteract = () => {
+    if (!interact || interacting) return;
+    interacting = true;
+    interact.reset();
+    interact.setLoop(THREE.LoopOnce, 1);
+    interact.clampWhenFinished = true;
+    interact.setEffectiveWeight(1);
+    interact.play();
+  };
+
+  // GLTFLoader 会把节点名里的点去掉：Wrist.R → WristR
+  let hand = null, chest = null;
+  model.traverse(o => {
+    if (!hand && /^Wrist[._]?R$/i.test(o.name)) hand = o;
+    if (!chest && /^Chest$/i.test(o.name)) chest = o;
+  });
+
+  player.model = { model, mixer, actions, clips: gltf.animations.map(c => c.name) };
+  player.anchors = { hand, chest };
+  return player;
 }

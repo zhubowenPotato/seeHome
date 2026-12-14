@@ -79,6 +79,10 @@ def main():
               page.evaluate("()=>window.__game.mode") == "playing"
               and page.evaluate("()=>document.getElementById('menus').hidden"))
         check("任务清单 5 条", page.evaluate("()=>document.querySelectorAll('#tasklist li').length") == 5)
+        pm = page.evaluate("()=>window.__game.playerModel")
+        check("骨骼动画角色已载入",
+              pm is not None and len(pm["clips"]) >= 3 and pm["hand"] and pm["chest"],
+              json.dumps(pm, ensure_ascii=False))
         check("倒计时显示", "后天黑" in page.evaluate("()=>document.getElementById('clocktext').textContent"))
         check("目标标记已显示", page.evaluate("()=>window.__game.markers.visibleCount") >= 1)
         guide_text = page.evaluate("()=>document.getElementById('guide').textContent") or ""
@@ -116,7 +120,10 @@ def main():
         z0 = page.evaluate("()=>window.__game.player.z()")
         page.mouse.click(640, 400)
         page.keyboard.down("w")
-        page.wait_for_timeout(8000)
+        page.wait_for_timeout(4000)
+        w_moving = page.evaluate("()=>window.__game.playerModel && window.__game.playerModel.weights") or {}
+        check("行走时播放走路动画", w_moving.get("walk", 0) > 0.5, json.dumps(w_moving))
+        page.wait_for_timeout(4000)
         page.keyboard.up("w")
         page.wait_for_timeout(1200)
         z1 = page.evaluate("()=>window.__game.player.z()")
@@ -160,7 +167,11 @@ def main():
             page.wait_for_timeout(1000)
             pr = prompt()
             page.keyboard.press("e")
-            page.wait_for_timeout(1300)
+            page.wait_for_timeout(450)
+            if name == "well":
+                w_int = page.evaluate("()=>window.__game.playerModel && window.__game.playerModel.weights") or {}
+                check("交互时播放交互动画", w_int.get("interact", 0) > 0.5, json.dumps(w_int))
+            page.wait_for_timeout(850)
             check(f"交互点 {name} 出现提示", pr is not None and pr.startswith("按 E"), str(pr))
             if name == "well":
                 check("首次交互后新手引导结束",

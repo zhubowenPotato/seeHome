@@ -94,5 +94,20 @@
   "kb": 12,
   "resourcePath": "kit-textures/food/",
   "externalImages": []
+ },
+ {
+  "file": "farmer.gltf",
+  "name": "农夫（玩家角色）",
+  "category": "角色",
+  "source": "Quaternius — Ultimate Modular Men Pack（CC0）",
+  "origin": "Individual Characters/glTF/Farmer.gltf",
+  "dims": [],
+  "kb": 2928,
+  "resourcePath": "",
+  "externalImages": [],
+  "animations": [
+   "Idle", "Walk", "Run", "Interact", "Wave"
+  ],
+  "license": "licenses/quaternius-ultimate-modular-men-LICENSE.txt"
  }
 ]

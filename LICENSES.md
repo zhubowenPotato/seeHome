@@ -26,6 +26,7 @@
 | `fence.glb` | 木栅栏_Q | GitHub CC0 精选 | `licenses/kenney-foodKit-License.txt`（catalog 标注 food kit；该件无外部贴图） |
 | `duck.glb` | 鸭 | Quaternius / Gobkit / Kenney（CC0） | `licenses/gobkit-LICENSE-CC0.txt`（旧清单来源总表：Gobkit free assets → 鸭） |
 | `wheelbarrow.glb` | 独轮车_木质轮子 | GitHub CC0 精选 | `licenses/snapshot-3dassets-dev-assets.md`（slug `harvest-hearth-harvest-wheelbarrow`，generator 为 `threejsassets.dev original launch library`，同站同 CC0）+ `licenses/snapshot-3dassets-dev-licenses.md` |
+| `farmer.gltf` | 农夫（玩家角色，2026-12-14 新增） | Quaternius — Ultimate Modular Men Pack | `licenses/quaternius-ultimate-modular-men-LICENSE.txt`（包内原文：CC0 1.0）+ `licenses/snapshot-quaternius-ultimate-modular-men.md`（资产页、Drive 路径、文件 ID、SHA-256、站点 QAL 不追溯条款） |
 
 外部贴图（GLB 相对引用 `Textures/colormap.png`）：
 `public/assets/textures/survival/Textures/colormap.png`、`public/assets/textures/food/Textures/colormap.png`，
@@ -41,6 +42,11 @@
 **角色（M2，2026-12-14）**：`src/game/player.js` 用 three.js 基础几何体代码生成
 （躯干、头、鸭舌帽、四肢、鞋），动画为程序化摆臂/迈步，不含任何第三方模型、贴图或动作数据。
 `assets-1995` 中的 5 件角色全部来自 Tripo（AI 生成、授权未证），未引入本项目。
+该程序化角色仍保留为**加载失败时的兜底**。
+
+**玩家角色模型（M7，2026-12-14）**：`public/assets/models/farmer.gltf` 来自 Quaternius
+Ultimate Modular Men Pack（CC0 1.0），自包含 glTF（内嵌缓冲、无外部贴图），含 24 个动画，
+本项目使用 Idle / Walk / Run / Interact / Wave。原样使用，未修改。凭据见上表。
 
 **家务道具（M3，2026-12-14）**：`src/game/choreWorld.js` 的水缸、手提水桶、怀里抱的衣服、
 灶火、撒出去的谷子全部为代码生成的几何体，未引入任何新的第三方资产。

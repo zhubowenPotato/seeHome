@@ -1,7 +1,7 @@
 # seeHome — 1995 农家院 · 黄昏家务循环
 
 three.js + Vite 的可玩原型：傍晚的农家小院，天黑前把 5 件家务干完。
-低模几何 + 黄昏光照；场景、角色、道具、音效全部代码生成，第三方模型只有 6 件 CC0 资产。
+低模几何 + 黄昏光照；场景、道具、音效全部代码生成，第三方模型只有 7 件 CC0 资产（6 件道具 + 1 个骨骼动画角色）。
 
 包名 `courtyard-game`，仓库名 `seeHome`。
 
@@ -64,6 +64,21 @@ npm run preview    # 预览生产产物
 
 设置、最佳成绩、新手引导是否完成都存在浏览器 `localStorage`（`seeHome.settings`、`seeHome.best`、`seeHome.tutorial`），存储不可用时退化为内存态。
 
+## 角色
+
+玩家角色是 Quaternius **Ultimate Modular Men Pack** 里的农夫（`public/assets/models/farmer.gltf`，CC0 1.0）：
+自包含 glTF，1 个骨架 62 根骨骼、24 个动画，本项目用其中 4 个：
+
+| 动画 | 触发 |
+| --- | --- |
+| Idle | 站立 |
+| Walk | 走动（2.1 m/s） |
+| Run | 按住 Shift 快走（4.2 m/s） |
+| Interact | 每次成功交互时播放一次 |
+
+手提的水桶挂在手腕骨骼上、抱的衣服挂在胸口骨骼上，会跟着动作走。
+模型加载失败时会退回代码生成的胶囊人角色（`src/game/player.js`），游戏照常可玩。
+
 ## 音效
 
 全部用 Web Audio 实时合成（`src/audio/sfx.js`），不使用任何音频文件：
@@ -94,7 +109,7 @@ src/game/             角色、输入、碰撞、家务逻辑与表现、目标�
 src/ui/               hud.js（任务清单/提示/结算）与 menus.js（标题/说明/设置/暂停）
 src/audio/sfx.js      程序化音效（Web Audio 合成）
 scripts/              自动化验证与性能实测脚本
-public/assets/        6 件 CC0 模型与贴图
+public/assets/        6 件 CC0 道具模型与贴图 + 农夫角色 glTF
 licenses/             第三方许可凭据（含 three.js MIT）
 docs/                 截图、实测记录、部署说明
 ```
@@ -110,7 +125,7 @@ python scripts/verify.py --url http://127.0.0.1:5179 --shots docs/shots
 python scripts/perf.py   --url http://127.0.0.1:5179 --seconds 8 --out docs/PERF.md
 ```
 
-- `verify.py`：端到端验证，52 项检查（标题菜单、开始、目标标记与提示、暂停与设置、WASD、碰撞、7 步交互、新手引导、结算与星级、最佳成绩存档、结算后冻结、音效事件、重开、超时）。
+- `verify.py`：端到端验证，55 项检查（标题菜单、开始、目标标记与提示、暂停与设置、WASD、碰撞、7 步交互、新手引导、结算与星级、最佳成绩存档、结算后冻结、音效事件、重开、超时、骨骼动画角色与走路/交互动画）。
 - `perf.py`：三档画质帧率实测 + 自动降档验证。
 
 `verify.py` 的碰撞检查会从 `/src` 动态导入模块，只在 dev 服务下有效；跑在打包产物上会自动跳过。
@@ -124,7 +139,7 @@ python scripts/perf.py   --url http://127.0.0.1:5179 --seconds 8 --out docs/PERF
 ## 已知限制
 
 - 帧率只在软件渲染（SwiftShader）下测过，见 [`docs/PERF.md`](docs/PERF.md)；真实显卡上的表现未测。
-- 角色是程序化胶囊人，没有骨骼动画；交互是"靠近按 E"，没有读条和动画表演。
+- 角色只有 Idle / Walk / Run / Interact 四种动作，没有专门的搬运、劳作动作；交互仍是"靠近按 E"，没有读条。
 - 草丛、鸭子、木桶按"脚踝高可跨过"处理，可以直接走过。
 - 天色变化不重新烘焙环境贴图，天空与地面光照有轻微不一致。
 - 只有一关、一局 4 分钟；存档只记录设置与最佳成绩，没有多日进度。

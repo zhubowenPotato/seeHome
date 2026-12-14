@@ -69,15 +69,29 @@ export function createChoreWorld({ yard, player }) {
   bWater.rotation.x = -Math.PI / 2;
   bWater.position.y = 0.07;
   bucket.add(bBody, bBottom, bWater);
-  bucket.position.set(-0.33, 0.42, 0.1);          // 右手提桶
   bucket.traverse(o => { if (o.isMesh) o.castShadow = true; });
   bucket.visible = false;
 
   const bundle = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.2, 0.24), cloth);
-  bundle.position.set(0, 1.02, 0.24);             // 抱在胸前
   bundle.castShadow = true;
   bundle.visible = false;
-  player.root.add(bucket, bundle);
+
+  // 有骨骼模型时挂在手腕 / 胸口骨骼上（会跟着动作走），否则退回角色根节点的固定偏移
+  const { hand, chest } = player.anchors ?? {};
+  if (hand) {
+    hand.add(bucket);
+    bucket.position.set(0, -0.34, 0.06);            // 手腕骨骼局部坐标（模型未缩放前的单位）
+  } else {
+    player.root.add(bucket);
+    bucket.position.set(-0.33, 0.42, 0.1);          // 右手提桶
+  }
+  if (chest) {
+    chest.add(bundle);
+    bundle.position.set(0, 0.06, 0.3);              // 胸口骨骼局部坐标
+  } else {
+    player.root.add(bundle);
+    bundle.position.set(0, 1.02, 0.24);             // 抱在胸前
+  }
 
   /* ---------------- 院门 ---------------- */
   const leaves = refs.gate.userData.leaves;
