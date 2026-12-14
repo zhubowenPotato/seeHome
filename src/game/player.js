@@ -98,7 +98,7 @@ export function createPlayer() {
       : Math.sin(performance.now() / 900) * 0.004;
   }
 
-  return { root, body, animate, radius: 0.32, height: 1.7, model: null, anchors: null, playInteract: null };
+  return { root, body, animate, radius: 0.32, height: 1.7, model: null, anchors: null, playInteract: null, playWave: null };
 }
 
 /**
@@ -132,7 +132,8 @@ export async function attachPlayerModel(player, url, { height = 1.7 } = {}) {
   const actions = {};
   for (const clip of gltf.animations) actions[clip.name] = mixer.clipAction(clip);
 
-  const idle = actions.Idle, walk = actions.Walk, run = actions.Run, interact = actions.Interact;
+  const idle = actions.Idle, walk = actions.Walk, run = actions.Run;
+  const interact = actions.Interact, wave = actions.Wave;
   if (!idle || !walk || !run) throw new Error('模型缺少 Idle/Walk/Run 动画');
 
   for (const a of [idle, walk, run]) { a.play(); a.setEffectiveWeight(0); }
@@ -141,11 +142,11 @@ export async function attachPlayerModel(player, url, { height = 1.7 } = {}) {
   run.timeScale = 1.25;
 
   const w = { idle: 1, walk: 0, run: 0 };
-  let interacting = false;
+  let oneShot = null;                    // 正在播放的一次性动作（Interact / Wave）
   mixer.addEventListener('finished', (e) => {
-    if (e.action !== interact) return;
-    interacting = false;
-    interact.setEffectiveWeight(0);
+    if (e.action !== oneShot) return;
+    oneShot.setEffectiveWeight(0);
+    oneShot = null;
   });
 
   player.animate = (dt, moveSpeed) => {
@@ -156,7 +157,7 @@ export async function attachPlayerModel(player, url, { height = 1.7 } = {}) {
     w.idle += ((moving ? 0 : 1) - w.idle) * k;
     w.walk += ((moving ? 1 - runFactor : 0) - w.walk) * k;
     w.run  += ((moving ? runFactor : 0) - w.run) * k;
-    if (interacting) {
+    if (oneShot) {
       idle.setEffectiveWeight(0); walk.setEffectiveWeight(0); run.setEffectiveWeight(0);
     } else {
       idle.setEffectiveWeight(w.idle);
@@ -165,15 +166,17 @@ export async function attachPlayerModel(player, url, { height = 1.7 } = {}) {
     }
   };
 
-  player.playInteract = () => {
-    if (!interact || interacting) return;
-    interacting = true;
-    interact.reset();
-    interact.setLoop(THREE.LoopOnce, 1);
-    interact.clampWhenFinished = true;
-    interact.setEffectiveWeight(1);
-    interact.play();
+  const playOnce = (action) => {
+    if (!action || oneShot) return;
+    oneShot = action;
+    action.reset();
+    action.setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    action.setEffectiveWeight(1);
+    action.play();
   };
+  player.playInteract = () => playOnce(interact);
+  player.playWave = () => playOnce(wave);
 
   // GLTFLoader 会把节点名里的点去掉：Wrist.R → WristR
   let hand = null, chest = null;

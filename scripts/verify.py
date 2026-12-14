@@ -207,6 +207,8 @@ def main():
         check("交互音效已触发", a["interact"] >= 7, json.dumps(a))
         check("灶火音效已触发", a["fire"] >= 1, json.dumps(a))
         check("结算提示音已触发", a["settle"] >= 1, json.dumps(a))
+        check("粒子反馈已触发", page.evaluate("()=>window.__game.particles.spawned") > 0,
+              str(page.evaluate("()=>window.__game.particles.spawned")))
 
         # 6. 重开
         page.keyboard.press("r")

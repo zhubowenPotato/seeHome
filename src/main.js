@@ -17,6 +17,7 @@ import { createSettings, loadBest, saveBest, isTutorialDone, markTutorialDone } 
 import { createGuide } from './game/guide.js';
 import { createMarkers } from './game/markers.js';
 import { createCameraRig } from './game/cameraRig.js';
+import { createParticles } from './game/particles.js';
 
 /** 启动失败时给用户可见的提示，而不是留一个黑屏。 */
 function showError(err) {
@@ -134,7 +135,8 @@ async function start() {
     console.warn('角色模型加载失败，改用程序化角色：', e.message);
   }
 
-  const choreWorld = createChoreWorld({ yard, player });   // 水缸、灶火、手上的东西
+  const particles = createParticles(scene);
+  const choreWorld = createChoreWorld({ yard, player, particles });   // 水缸、灶火、手上的东西
   scene.add(choreWorld.group);
 
   const { boxes } = collectColliders([yard, nature, props, choreWorld.group]);
@@ -176,6 +178,7 @@ async function start() {
   function restart() {
     chores.restart();
     choreWorld.reset();
+    particles.reset();
     sfx.setFire(false);
     fireOn = false;
     player.root.position.set(START.x, 0, START.z);
@@ -189,6 +192,13 @@ async function start() {
   }
 
   /* ---------------- 天色：随剩余时间从黄昏走到天黑 ---------------- */
+  // 灯笼点光与窗户自发光随天色变亮（先记下基准亮度）
+  const lanterns = [];
+  const glowMats = new Map();
+  yard.traverse(o => {
+    if (o.isPointLight) lanterns.push([o, o.intensity]);
+    if (o.isMesh && o.material?.emissive) glowMats.set(o.material, o.material.emissiveIntensity);
+  });
   const DUSK = {
     top: [new THREE.Color(0x243252), new THREE.Color(0x0e1528)],
     mid: [new THREE.Color(0xd07a4e), new THREE.Color(0x5c3340)],
@@ -208,6 +218,8 @@ async function start() {
     scene.environmentIntensity = 0.9 - 0.35 * p;
     scene.fog.color.lerpColors(DUSK.fog[0], DUSK.fog[1], p);
     renderer.toneMappingExposure = 1.0 - 0.22 * p;
+    for (const [light, base] of lanterns) light.intensity = base * (1 + p * 1.6);
+    for (const [mat, base] of glowMats) mat.emissiveIntensity = base * (1 + p * 1.2);
   }
 
   if (followCam) {
@@ -324,6 +336,7 @@ async function start() {
   const UP = new THREE.Vector3(0, 1, 0);
   const offset = new THREE.Vector3(), goal = new THREE.Vector3(), proj = new THREE.Vector3();
   let elapsed = 0;
+  let waveTimer = 2;
 
   renderer.setAnimationLoop(() => {
     trackPerf(performance.now());
@@ -360,9 +373,13 @@ async function start() {
         const r = resolveCircle(pos.x + vx * speed * dt, pos.z + vz * speed * dt, player.radius, boxes);
         pos.x = Math.min(BOUNDS.maxX, Math.max(BOUNDS.minX, r.x));
         pos.z = Math.min(BOUNDS.maxZ, Math.max(BOUNDS.minZ, r.z));
-        // 脚步：每走约 0.7 米响一次
+        // 脚步：每走约 0.7 米响一次，并扬起一点尘土
         stepDist += Math.hypot(pos.x - px, pos.z - pz);
-        if (stepDist >= 0.7) { stepDist = 0; sfx.step(input.running); }
+        if (stepDist >= 0.7) {
+          stepDist = 0;
+          sfx.step(input.running);
+          particles.burst(pos.x, 0.05, pos.z, 2, { color: 0x9a8468, vSpeed: 0.35, hSpeed: 0.35, grav: 0.4, life: 0.45, size: 0.05, opacity: 0.3 });
+        }
         // 平滑转向移动方向
         let d = Math.atan2(vx, vz) - yaw;
         d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -387,6 +404,12 @@ async function start() {
     }
     player.animate(dt, speed);
 
+    // 标题界面：角色隔一会儿挥个手
+    if (mode === 'title') {
+      waveTimer -= dt;
+      if (waveTimer <= 0) { waveTimer = 7; player.playWave?.(); }
+    }
+
     /* 结算：提示音 + 最佳成绩存档 */
     const snap = chores.snapshot();
     if (snap.finished && !wasFinished) {
@@ -398,7 +421,7 @@ async function start() {
     wasFinished = snap.finished;
 
     applyDusk(snap.dusk);
-    if (!paused) choreWorld.update(dt, elapsed);
+    if (!paused) { choreWorld.update(dt, elapsed); particles.update(dt); }
 
     /* 目标提示、世界标记、屏幕方向箭头 */
     const showTargets = playing && !snap.finished;
@@ -450,6 +473,7 @@ async function start() {
     settings,
     guide,
     markers,
+    particles,                                  // 粒子池（spawned 计数供验证读取）
     get playerModel() {                           // 骨骼动画角色是否已载入
       if (!player.model) return null;
       const a = player.model.actions;
