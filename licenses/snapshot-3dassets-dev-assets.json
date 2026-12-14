@@ -1,0 +1,553 @@
+{
+ "_fetched": "2026-12-07",
+ "_source": "https://3dassets.dev/api/v1/assets/{slug}",
+ "assets": {
+  "pixel-modern-farm-crop-tile-wheat-ripe-b23b2773": {
+   "id": "29079",
+   "slug": "pixel-modern-farm-crop-tile-wheat-ripe-b23b2773",
+   "title": "Ripe Wheat Tile (Pixel Modern Farm)",
+   "summary": "Ripe golden wheat ready to cut, a four metre crop tile for a modern farming game.",
+   "description": "Ripe golden wheat ready to cut, a four metre crop tile for a modern farming game. Dimensions 4.00 × 1.25 × 4.00 m (X × Y × Z). Modular piece on the pack four metre grid, placed on its own grid origin at ground level; the edge connectors are listed in the metadata. Metres, +Y up, +Z front. Green stems carry a wider golden ear course and a narrow top course, all stepped so no two faces are coplanar. Crops are static geometry and do not sway. Pixel Modern family palette (warm white, light oak, soil brown, charcoal, slate blue, sage, coral, mustard and a screen cyan) with 32 px nearest filtered maps on every surface. Free 3D model for a modern farming game: pixel art 3D built low poly, CC0 and ready for Unity, Godot, Unreal, three.js and Blender. Original design with blank painted panels; no brands, logos or copied artwork.",
+   "status": "published",
+   "url": "https://3dassets.dev/assets/pixel-modern-farm-crop-tile-wheat-ripe-b23b2773",
+   "cdnUrl": "https://cdn.3dassets.dev/assets/29079/v1/model.glb",
+   "downloadUrl": "https://3dassets.dev/download/pixel-modern-farm-crop-tile-wheat-ripe-b23b2773",
+   "thumbnailUrl": "https://cdn.3dassets.dev/assets/29079/v1/thumb.webp",
+   "posterUrl": "https://cdn.3dassets.dev/assets/29079/v1/poster.webp",
+   "blurhash": "U5ECdj_100s:~oRQE3tR004;~nNL01x@-QMy",
+   "category": {
+    "slug": "nature",
+    "title": "Nature & Landscape"
+   },
+   "tags": [
+    {
+     "slug": "modern",
+     "title": "Modern"
+    },
+    {
+     "slug": "pixel",
+     "title": "Pixel / Retro"
+    },
+    {
+     "slug": "kit",
+     "title": "Kit / Set"
+    },
+    {
+     "slug": "modular",
+     "title": "Modular"
+    }
+   ],
+   "license": {
+    "slug": "cc0-1.0",
+    "name": "CC0 1.0 Universal",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attributionRequired": false
+   },
+   "contributor": {
+    "username": "3dassets",
+    "name": "3D Assets",
+    "url": "https://3dassets.dev/u/3dassets"
+   },
+   "stats": {
+    "fileSize": 28232,
+    "triangles": 348,
+    "vertices": 1044,
+    "meshes": 3,
+    "materials": 3,
+    "textures": 1,
+    "animations": [],
+    "boundingBox": {
+     "min": [
+      -2,
+      3.647051289348835e-05,
+      -2
+     ],
+     "max": [
+      2,
+      1.2500332759041648,
+      2
+     ]
+    },
+    "sizeMeters": [
+     4,
+     1.25,
+     4
+    ],
+    "hasDraco": false,
+    "hasMeshopt": false,
+    "hasKTX2": false,
+    "extensionsUsed": [
+     "KHR_mesh_quantization",
+     "EXT_texture_webp"
+    ]
+   },
+   "aiGenerated": true,
+   "aiModel": "Claude Fable 5.1",
+   "downloads": 25,
+   "publishedAt": "2026-09-08T03:58:23.326Z",
+   "updatedAt": "2026-12-01T01:57:58.585Z",
+   "usage": {
+    "threejs": "import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'\n\nconst loader = new GLTFLoader()\nloader.load('https://cdn.3dassets.dev/assets/29079/v1/model.glb', (gltf) => {\n  scene.add(gltf.scene)\n})",
+    "r3f": "import { useGLTF } from '@react-three/drei'\n\nexport function RipeWheatTilePixelModernFarm(props) {\n  const { scene } = useGLTF('https://cdn.3dassets.dev/assets/29079/v1/model.glb')\n  return <primitive object={scene} {...props} />\n}\nuseGLTF.preload('https://cdn.3dassets.dev/assets/29079/v1/model.glb')",
+    "modelViewer": "<model-viewer src=\"https://cdn.3dassets.dev/assets/29079/v1/model.glb\" alt=\"Ripe Wheat Tile (Pixel Modern Farm)\" camera-controls auto-rotate></model-viewer>",
+    "blender": "# Blender 4.x: File > Import > glTF 2.0, or from the Python console after downloading the file.\nimport bpy\nbpy.ops.import_scene.gltf(filepath='model.glb')  # from https://cdn.3dassets.dev/assets/29079/v1/model.glb\n# Metres and +Y up are converted to Blender's Z-up scene automatically.",
+    "godot": "# Godot 4: copy model.glb into res://models/ and the editor imports it as a scene.\nvar packed := load(\"res://models/model.glb\") as PackedScene\nvar model := packed.instantiate()\nadd_child(model)",
+    "unity": "// Unity: import model.glb with glTFast (Package Manager: com.unity.cloud.gltfast) and drag the prefab in,\n// or load it at runtime straight from the CDN:\nusing GLTFast;\nvar gltf = new GltfImport();\nif (await gltf.Load(\"https://cdn.3dassets.dev/assets/29079/v1/model.glb\")) await gltf.InstantiateMainSceneAsync(transform);"
+   }
+  },
+  "pixel-modern-farm-crop-tile-wheat-young-127f63bd": {
+   "id": "29078",
+   "slug": "pixel-modern-farm-crop-tile-wheat-young-127f63bd",
+   "title": "Young Wheat Tile (Pixel Modern Farm)",
+   "summary": "Young wheat rows in green, one four metre field tile of the modern farm crop set.",
+   "description": "Young wheat rows in green, one four metre field tile of the modern farm crop set. Dimensions 4.00 × 0.63 × 4.00 m (X × Y × Z). Modular piece on the pack four metre grid, placed on its own grid origin at ground level; the edge connectors are listed in the metadata. Metres, +Y up, +Z front. Seven chunky rows, each a green stem block under a narrower ear block so the two never share a side plane. Crops are static geometry. Pixel Modern family palette (warm white, light oak, soil brown, charcoal, slate blue, sage, coral, mustard and a screen cyan) with 32 px nearest filtered maps on every surface. Free 3D model for a modern farming game: pixel art 3D built low poly, CC0 and ready for Unity, Godot, Unreal, three.js and Blender. Original design with blank painted panels; no brands, logos or copied artwork.",
+   "status": "published",
+   "url": "https://3dassets.dev/assets/pixel-modern-farm-crop-tile-wheat-young-127f63bd",
+   "cdnUrl": "https://cdn.3dassets.dev/assets/29078/v1/model.glb",
+   "downloadUrl": "https://3dassets.dev/download/pixel-modern-farm-crop-tile-wheat-young-127f63bd",
+   "thumbnailUrl": "https://cdn.3dassets.dev/assets/29078/v1/thumb.webp",
+   "posterUrl": "https://cdn.3dassets.dev/assets/29078/v1/poster.webp",
+   "blurhash": "U6CsW=-.00aK?ZV[E3t500IV~nbG03tQ-.M}",
+   "category": {
+    "slug": "nature",
+    "title": "Nature & Landscape"
+   },
+   "tags": [
+    {
+     "slug": "modern",
+     "title": "Modern"
+    },
+    {
+     "slug": "pixel",
+     "title": "Pixel / Retro"
+    },
+    {
+     "slug": "kit",
+     "title": "Kit / Set"
+    },
+    {
+     "slug": "modular",
+     "title": "Modular"
+    }
+   ],
+   "license": {
+    "slug": "cc0-1.0",
+    "name": "CC0 1.0 Universal",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attributionRequired": false
+   },
+   "contributor": {
+    "username": "3dassets",
+    "name": "3D Assets",
+    "url": "https://3dassets.dev/u/3dassets"
+   },
+   "stats": {
+    "fileSize": 20112,
+    "triangles": 264,
+    "vertices": 792,
+    "meshes": 3,
+    "materials": 3,
+    "textures": 1,
+    "animations": [],
+    "boundingBox": {
+     "min": [
+      -2,
+      3.647051289348835e-05,
+      -2
+     ],
+     "max": [
+      2,
+      0.630072627674181,
+      2
+     ]
+    },
+    "sizeMeters": [
+     4,
+     0.63,
+     4
+    ],
+    "hasDraco": false,
+    "hasMeshopt": false,
+    "hasKTX2": false,
+    "extensionsUsed": [
+     "KHR_mesh_quantization",
+     "EXT_texture_webp"
+    ]
+   },
+   "aiGenerated": true,
+   "aiModel": "Claude Fable 5.1",
+   "downloads": 20,
+   "publishedAt": "2026-09-08T03:58:23.062Z",
+   "updatedAt": "2026-12-01T01:55:02.578Z",
+   "usage": {
+    "threejs": "import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'\n\nconst loader = new GLTFLoader()\nloader.load('https://cdn.3dassets.dev/assets/29078/v1/model.glb', (gltf) => {\n  scene.add(gltf.scene)\n})",
+    "r3f": "import { useGLTF } from '@react-three/drei'\n\nexport function YoungWheatTilePixelModernFarm(props) {\n  const { scene } = useGLTF('https://cdn.3dassets.dev/assets/29078/v1/model.glb')\n  return <primitive object={scene} {...props} />\n}\nuseGLTF.preload('https://cdn.3dassets.dev/assets/29078/v1/model.glb')",
+    "modelViewer": "<model-viewer src=\"https://cdn.3dassets.dev/assets/29078/v1/model.glb\" alt=\"Young Wheat Tile (Pixel Modern Farm)\" camera-controls auto-rotate></model-viewer>",
+    "blender": "# Blender 4.x: File > Import > glTF 2.0, or from the Python console after downloading the file.\nimport bpy\nbpy.ops.import_scene.gltf(filepath='model.glb')  # from https://cdn.3dassets.dev/assets/29078/v1/model.glb\n# Metres and +Y up are converted to Blender's Z-up scene automatically.",
+    "godot": "# Godot 4: copy model.glb into res://models/ and the editor imports it as a scene.\nvar packed := load(\"res://models/model.glb\") as PackedScene\nvar model := packed.instantiate()\nadd_child(model)",
+    "unity": "// Unity: import model.glb with glTFast (Package Manager: com.unity.cloud.gltfast) and drag the prefab in,\n// or load it at runtime straight from the CDN:\nusing GLTFast;\nvar gltf = new GltfImport();\nif (await gltf.Load(\"https://cdn.3dassets.dev/assets/29078/v1/model.glb\")) await gltf.InstantiateMainSceneAsync(transform);"
+   }
+  },
+  "pixel-modern-farm-crop-tile-sunflowers-dde96223": {
+   "id": "29081",
+   "slug": "pixel-modern-farm-crop-tile-sunflowers-dde96223",
+   "title": "Sunflower Field Tile (Pixel Modern Farm)",
+   "summary": "Sunflowers in bloom on a four metre field tile, square petal heads on green stems.",
+   "description": "Sunflowers in bloom on a four metre field tile, square petal heads on green stems. Dimensions 4.00 × 1.72 × 4.00 m (X × Y × Z). Modular piece on the pack four metre grid, placed on its own grid origin at ground level; the edge connectors are listed in the metadata. Metres, +Y up, +Z front. Sixteen heads on four stem rows; each head is a mustard petal block with a darker centre block set proud of it. Static geometry. Pixel Modern family palette (warm white, light oak, soil brown, charcoal, slate blue, sage, coral, mustard and a screen cyan) with 32 px nearest filtered maps on every surface. Free 3D model for a modern farming game: pixel art 3D built low poly, CC0 and ready for Unity, Godot, Unreal, three.js and Blender. Original design with blank painted panels; no brands, logos or copied artwork.",
+   "status": "published",
+   "url": "https://3dassets.dev/assets/pixel-modern-farm-crop-tile-sunflowers-dde96223",
+   "cdnUrl": "https://cdn.3dassets.dev/assets/29081/v1/model.glb",
+   "downloadUrl": "https://3dassets.dev/download/pixel-modern-farm-crop-tile-sunflowers-dde96223",
+   "thumbnailUrl": "https://cdn.3dassets.dev/assets/29081/v1/thumb.webp",
+   "posterUrl": "https://cdn.3dassets.dev/assets/29081/v1/poster.webp",
+   "blurhash": "U4CsmT_K00yC?sRjE2x[008|?tMg03j]=|IW",
+   "category": {
+    "slug": "nature",
+    "title": "Nature & Landscape"
+   },
+   "tags": [
+    {
+     "slug": "modern",
+     "title": "Modern"
+    },
+    {
+     "slug": "pixel",
+     "title": "Pixel / Retro"
+    },
+    {
+     "slug": "kit",
+     "title": "Kit / Set"
+    },
+    {
+     "slug": "modular",
+     "title": "Modular"
+    }
+   ],
+   "license": {
+    "slug": "cc0-1.0",
+    "name": "CC0 1.0 Universal",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attributionRequired": false
+   },
+   "contributor": {
+    "username": "3dassets",
+    "name": "3D Assets",
+    "url": "https://3dassets.dev/u/3dassets"
+   },
+   "stats": {
+    "fileSize": 52460,
+    "triangles": 684,
+    "vertices": 2052,
+    "meshes": 3,
+    "materials": 3,
+    "textures": 1,
+    "animations": [],
+    "boundingBox": {
+     "min": [
+      -2,
+      -1.7235805296555995e-05,
+      -2
+     ],
+     "max": [
+      2,
+      1.720021370307321,
+      2
+     ]
+    },
+    "sizeMeters": [
+     4,
+     1.72,
+     4
+    ],
+    "hasDraco": false,
+    "hasMeshopt": false,
+    "hasKTX2": false,
+    "extensionsUsed": [
+     "KHR_mesh_quantization",
+     "EXT_texture_webp"
+    ]
+   },
+   "aiGenerated": true,
+   "aiModel": "Claude Fable 5.1",
+   "downloads": 21,
+   "publishedAt": "2026-09-08T03:58:23.802Z",
+   "updatedAt": "2026-12-01T02:03:28.716Z",
+   "usage": {
+    "threejs": "import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'\n\nconst loader = new GLTFLoader()\nloader.load('https://cdn.3dassets.dev/assets/29081/v1/model.glb', (gltf) => {\n  scene.add(gltf.scene)\n})",
+    "r3f": "import { useGLTF } from '@react-three/drei'\n\nexport function SunflowerFieldTilePixelModernFarm(props) {\n  const { scene } = useGLTF('https://cdn.3dassets.dev/assets/29081/v1/model.glb')\n  return <primitive object={scene} {...props} />\n}\nuseGLTF.preload('https://cdn.3dassets.dev/assets/29081/v1/model.glb')",
+    "modelViewer": "<model-viewer src=\"https://cdn.3dassets.dev/assets/29081/v1/model.glb\" alt=\"Sunflower Field Tile (Pixel Modern Farm)\" camera-controls auto-rotate></model-viewer>",
+    "blender": "# Blender 4.x: File > Import > glTF 2.0, or from the Python console after downloading the file.\nimport bpy\nbpy.ops.import_scene.gltf(filepath='model.glb')  # from https://cdn.3dassets.dev/assets/29081/v1/model.glb\n# Metres and +Y up are converted to Blender's Z-up scene automatically.",
+    "godot": "# Godot 4: copy model.glb into res://models/ and the editor imports it as a scene.\nvar packed := load(\"res://models/model.glb\") as PackedScene\nvar model := packed.instantiate()\nadd_child(model)",
+    "unity": "// Unity: import model.glb with glTFast (Package Manager: com.unity.cloud.gltfast) and drag the prefab in,\n// or load it at runtime straight from the CDN:\nusing GLTFast;\nvar gltf = new GltfImport();\nif (await gltf.Load(\"https://cdn.3dassets.dev/assets/29081/v1/model.glb\")) await gltf.InstantiateMainSceneAsync(transform);"
+   }
+  },
+  "harvest-hearth-harvest-wheelbarrow": {
+   "id": "63",
+   "slug": "harvest-hearth-harvest-wheelbarrow",
+   "title": "Harvest Hearth Harvest Wheelbarrow",
+   "summary": "A deep timber wheelbarrow with a single spoked wheel, support legs and long handles for moving farm produce.",
+   "description": "A static wheelbarrow with a modeled open tray. Wheel has no spin animation.\n\nMeasured bounds: 0.75 × 0.77 × 2.12 m (width × height × depth). One unit is one metre. Grounded origin at y=0, +Y up and front +Z. Static unrigged geometry. Place freely at world scale. Materials are shared within the Harvest Hearth kit. CC0 original procedural geometry.\n\nPart of [Harvest Hearth](/packs/harvest-hearth).",
+   "status": "published",
+   "url": "https://3dassets.dev/assets/harvest-hearth-harvest-wheelbarrow",
+   "cdnUrl": "https://cdn.3dassets.dev/assets/63/v1/model.glb",
+   "downloadUrl": "https://3dassets.dev/download/harvest-hearth-harvest-wheelbarrow",
+   "thumbnailUrl": "https://cdn.3dassets.dev/assets/63/v1/thumb.webp",
+   "posterUrl": "https://cdn.3dassets.dev/assets/63/v1/poster.webp",
+   "blurhash": "UCBW0gxt02t7~URjD+xa01IV={s:0Mof-oRk",
+   "category": {
+    "slug": "props",
+    "title": "Props & Furniture"
+   },
+   "tags": [
+    {
+     "slug": "seasonal",
+     "title": "Seasonal & Holiday"
+    },
+    {
+     "slug": "low-poly",
+     "title": "Low Poly"
+    },
+    {
+     "slug": "exterior",
+     "title": "Exterior"
+    }
+   ],
+   "license": {
+    "slug": "cc0-1.0",
+    "name": "CC0 1.0 Universal",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attributionRequired": false
+   },
+   "contributor": {
+    "username": "3dassets",
+    "name": "3D Assets",
+    "url": "https://3dassets.dev/u/3dassets"
+   },
+   "stats": {
+    "fileSize": 26060,
+    "triangles": 488,
+    "vertices": 1464,
+    "meshes": 3,
+    "materials": 3,
+    "textures": 0,
+    "animations": [],
+    "boundingBox": {
+     "min": [
+      -0.3749782375250766,
+      -6.917016523000363e-06,
+      -0.9150000214576721
+     ],
+     "max": [
+      0.3749782375250766,
+      0.7700068979430367,
+      1.2038089036941528
+     ]
+    },
+    "sizeMeters": [
+     0.75,
+     0.77,
+     2.119
+    ],
+    "hasDraco": false,
+    "hasMeshopt": false,
+    "hasKTX2": false,
+    "extensionsUsed": [
+     "KHR_mesh_quantization"
+    ]
+   },
+   "aiGenerated": true,
+   "aiModel": "GPT-6 via Codex",
+   "downloads": 30,
+   "publishedAt": "2026-09-06T03:05:22.090Z",
+   "updatedAt": "2026-12-07T16:12:40.825Z",
+   "usage": {
+    "threejs": "import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'\n\nconst loader = new GLTFLoader()\nloader.load('https://cdn.3dassets.dev/assets/63/v1/model.glb', (gltf) => {\n  scene.add(gltf.scene)\n})",
+    "r3f": "import { useGLTF } from '@react-three/drei'\n\nexport function HarvestHearthHarvestWheelbarrow(props) {\n  const { scene } = useGLTF('https://cdn.3dassets.dev/assets/63/v1/model.glb')\n  return <primitive object={scene} {...props} />\n}\nuseGLTF.preload('https://cdn.3dassets.dev/assets/63/v1/model.glb')",
+    "modelViewer": "<model-viewer src=\"https://cdn.3dassets.dev/assets/63/v1/model.glb\" alt=\"Harvest Hearth Harvest Wheelbarrow\" camera-controls auto-rotate></model-viewer>",
+    "blender": "# Blender 4.x: File > Import > glTF 2.0, or from the Python console after downloading the file.\nimport bpy\nbpy.ops.import_scene.gltf(filepath='model.glb')  # from https://cdn.3dassets.dev/assets/63/v1/model.glb\n# Metres and +Y up are converted to Blender's Z-up scene automatically.",
+    "godot": "# Godot 4: copy model.glb into res://models/ and the editor imports it as a scene.\nvar packed := load(\"res://models/model.glb\") as PackedScene\nvar model := packed.instantiate()\nadd_child(model)",
+    "unity": "// Unity: import model.glb with glTFast (Package Manager: com.unity.cloud.gltfast) and drag the prefab in,\n// or load it at runtime straight from the CDN:\nusing GLTFast;\nvar gltf = new GltfImport();\nif (await gltf.Load(\"https://cdn.3dassets.dev/assets/63/v1/model.glb\")) await gltf.InstantiateMainSceneAsync(transform);"
+   }
+  },
+  "harvest-hearth-ripe-wheat-row": {
+   "id": "57",
+   "slug": "harvest-hearth-ripe-wheat-row",
+   "title": "Harvest Hearth Ripe Wheat Row",
+   "summary": "A two metre row of golden wheat with twelve distinct stalks and modeled grain heads for harvest fields.",
+   "description": "A thin soil row containing twelve wheat stems. Grain heads have three pairs of kernels per stalk.\n\nMeasured bounds: 2.01 × 0.90 × 0.35 m (width × height × depth). One unit is one metre. Grounded origin at y=0, +Y up and front +Z. Static unrigged geometry. Architecture uses a 2 m placement grid; decorative roof overhangs may extend beyond the grid. Materials are shared within the Harvest Hearth kit. CC0 original procedural geometry.\n\nPart of [Harvest Hearth](/packs/harvest-hearth).",
+   "status": "published",
+   "url": "https://3dassets.dev/assets/harvest-hearth-ripe-wheat-row",
+   "cdnUrl": "https://cdn.3dassets.dev/assets/57/v1/model.glb",
+   "downloadUrl": "https://3dassets.dev/download/harvest-hearth-ripe-wheat-row",
+   "thumbnailUrl": "https://cdn.3dassets.dev/assets/57/v1/thumb.webp",
+   "posterUrl": "https://cdn.3dassets.dev/assets/57/v1/poster.webp",
+   "blurhash": "U9DvJ+%102xaSd~VWBD+00Io-:IVMyM#t6k8",
+   "category": {
+    "slug": "nature",
+    "title": "Nature & Landscape"
+   },
+   "tags": [
+    {
+     "slug": "seasonal",
+     "title": "Seasonal & Holiday"
+    },
+    {
+     "slug": "low-poly",
+     "title": "Low Poly"
+    },
+    {
+     "slug": "modular",
+     "title": "Modular"
+    },
+    {
+     "slug": "exterior",
+     "title": "Exterior"
+    }
+   ],
+   "license": {
+    "slug": "cc0-1.0",
+    "name": "CC0 1.0 Universal",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attributionRequired": false
+   },
+   "contributor": {
+    "username": "3dassets",
+    "name": "3D Assets",
+    "url": "https://3dassets.dev/u/3dassets"
+   },
+   "stats": {
+    "fileSize": 286488,
+    "triangles": 5916,
+    "vertices": 17748,
+    "meshes": 3,
+    "materials": 3,
+    "textures": 0,
+    "animations": [],
+    "boundingBox": {
+     "min": [
+      -1.007663607597351,
+      -2.0142663288993945e-05,
+      -0.1749320963164159
+     ],
+     "max": [
+      1,
+      0.894984312103808,
+      0.1749320963164159
+     ]
+    },
+    "sizeMeters": [
+     2.008,
+     0.895,
+     0.35
+    ],
+    "hasDraco": false,
+    "hasMeshopt": false,
+    "hasKTX2": false,
+    "extensionsUsed": [
+     "KHR_mesh_quantization"
+    ]
+   },
+   "aiGenerated": true,
+   "aiModel": "GPT-6 via Codex",
+   "downloads": 33,
+   "publishedAt": "2026-09-06T03:05:02.380Z",
+   "updatedAt": "2026-12-07T18:39:03.535Z",
+   "usage": {
+    "threejs": "import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'\n\nconst loader = new GLTFLoader()\nloader.load('https://cdn.3dassets.dev/assets/57/v1/model.glb', (gltf) => {\n  scene.add(gltf.scene)\n})",
+    "r3f": "import { useGLTF } from '@react-three/drei'\n\nexport function HarvestHearthRipeWheatRow(props) {\n  const { scene } = useGLTF('https://cdn.3dassets.dev/assets/57/v1/model.glb')\n  return <primitive object={scene} {...props} />\n}\nuseGLTF.preload('https://cdn.3dassets.dev/assets/57/v1/model.glb')",
+    "modelViewer": "<model-viewer src=\"https://cdn.3dassets.dev/assets/57/v1/model.glb\" alt=\"Harvest Hearth Ripe Wheat Row\" camera-controls auto-rotate></model-viewer>",
+    "blender": "# Blender 4.x: File > Import > glTF 2.0, or from the Python console after downloading the file.\nimport bpy\nbpy.ops.import_scene.gltf(filepath='model.glb')  # from https://cdn.3dassets.dev/assets/57/v1/model.glb\n# Metres and +Y up are converted to Blender's Z-up scene automatically.",
+    "godot": "# Godot 4: copy model.glb into res://models/ and the editor imports it as a scene.\nvar packed := load(\"res://models/model.glb\") as PackedScene\nvar model := packed.instantiate()\nadd_child(model)",
+    "unity": "// Unity: import model.glb with glTFast (Package Manager: com.unity.cloud.gltfast) and drag the prefab in,\n// or load it at runtime straight from the CDN:\nusing GLTFast;\nvar gltf = new GltfImport();\nif (await gltf.Load(\"https://cdn.3dassets.dev/assets/57/v1/model.glb\")) await gltf.InstantiateMainSceneAsync(transform);"
+   }
+  },
+  "harvest-hearth-foraging-hen": {
+   "id": "61",
+   "slug": "harvest-hearth-foraging-hen",
+   "title": "Harvest Hearth Foraging Hen",
+   "summary": "A static farm hen with a russet comb, small wings, pointed beak and splayed feet for homestead scenes.",
+   "description": "An unrigged chicken standing on two modeled feet with a compact faceted feather silhouette.\n\nMeasured bounds: 0.44 × 0.80 × 0.71 m (width × height × depth). One unit is one metre. Grounded origin at y=0, +Y up and front +Z. Static unrigged geometry. Place freely at world scale. Materials are shared within the Harvest Hearth kit. CC0 original procedural geometry.\n\nPart of [Harvest Hearth](/packs/harvest-hearth).",
+   "status": "published",
+   "url": "https://3dassets.dev/assets/harvest-hearth-foraging-hen",
+   "cdnUrl": "https://cdn.3dassets.dev/assets/61/v1/model.glb",
+   "downloadUrl": "https://3dassets.dev/download/harvest-hearth-foraging-hen",
+   "thumbnailUrl": "https://cdn.3dassets.dev/assets/61/v1/thumb.webp",
+   "posterUrl": "https://cdn.3dassets.dev/assets/61/v1/poster.webp",
+   "blurhash": "UAA,B+o|00IBRSS2xss.01i{~VtRJis.nmS2",
+   "category": {
+    "slug": "animals",
+    "title": "Animals"
+   },
+   "tags": [
+    {
+     "slug": "seasonal",
+     "title": "Seasonal & Holiday"
+    },
+    {
+     "slug": "low-poly",
+     "title": "Low Poly"
+    },
+    {
+     "slug": "exterior",
+     "title": "Exterior"
+    }
+   ],
+   "license": {
+    "slug": "cc0-1.0",
+    "name": "CC0 1.0 Universal",
+    "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attributionRequired": false
+   },
+   "contributor": {
+    "username": "3dassets",
+    "name": "3D Assets",
+    "url": "https://3dassets.dev/u/3dassets"
+   },
+   "stats": {
+    "fileSize": 62584,
+    "triangles": 1220,
+    "vertices": 3660,
+    "meshes": 5,
+    "materials": 5,
+    "textures": 0,
+    "animations": [],
+    "boundingBox": {
+     "min": [
+      -0.2199999988079071,
+      0,
+      -0.35000918146809357
+     ],
+     "max": [
+      0.2199999988079071,
+      0.7993084788322449,
+      0.35998950038253275
+     ]
+    },
+    "sizeMeters": [
+     0.44,
+     0.799,
+     0.71
+    ],
+    "hasDraco": false,
+    "hasMeshopt": false,
+    "hasKTX2": false,
+    "extensionsUsed": [
+     "KHR_mesh_quantization"
+    ]
+   },
+   "aiGenerated": true,
+   "aiModel": "GPT-6 via Codex",
+   "downloads": 27,
+   "publishedAt": "2026-09-06T03:05:16.739Z",
+   "updatedAt": "2026-12-07T18:39:14.391Z",
+   "usage": {
+    "threejs": "import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'\n\nconst loader = new GLTFLoader()\nloader.load('https://cdn.3dassets.dev/assets/61/v1/model.glb', (gltf) => {\n  scene.add(gltf.scene)\n})",
+    "r3f": "import { useGLTF } from '@react-three/drei'\n\nexport function HarvestHearthForagingHen(props) {\n  const { scene } = useGLTF('https://cdn.3dassets.dev/assets/61/v1/model.glb')\n  return <primitive object={scene} {...props} />\n}\nuseGLTF.preload('https://cdn.3dassets.dev/assets/61/v1/model.glb')",
+    "modelViewer": "<model-viewer src=\"https://cdn.3dassets.dev/assets/61/v1/model.glb\" alt=\"Harvest Hearth Foraging Hen\" camera-controls auto-rotate></model-viewer>",
+    "blender": "# Blender 4.x: File > Import > glTF 2.0, or from the Python console after downloading the file.\nimport bpy\nbpy.ops.import_scene.gltf(filepath='model.glb')  # from https://cdn.3dassets.dev/assets/61/v1/model.glb\n# Metres and +Y up are converted to Blender's Z-up scene automatically.",
+    "godot": "# Godot 4: copy model.glb into res://models/ and the editor imports it as a scene.\nvar packed := load(\"res://models/model.glb\") as PackedScene\nvar model := packed.instantiate()\nadd_child(model)",
+    "unity": "// Unity: import model.glb with glTFast (Package Manager: com.unity.cloud.gltfast) and drag the prefab in,\n// or load it at runtime straight from the CDN:\nusing GLTFast;\nvar gltf = new GltfImport();\nif (await gltf.Load(\"https://cdn.3dassets.dev/assets/61/v1/model.glb\")) await gltf.InstantiateMainSceneAsync(transform);"
+   }
+  }
+ }
+}

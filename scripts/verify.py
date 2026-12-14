@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""端到端验证：加载 → WASD 操控 → 碰撞 → 家务全流程 → 结算 → 重开 → 超时。
+
+用法（先起服务：npm run dev 或 npm run preview）：
+    python scripts/verify.py --url http://127.0.0.1:5179 --shots docs/shots
+
+依赖：pip install playwright && playwright install chromium
+退出码：0 = 全部通过，1 = 有失败项。
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+CHROME_ARGS = ["--use-gl=angle", "--use-angle=swiftshader",
+               "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
+
+# 交互点附近的可站位置（米）
+SPOTS = [("well", -3.3, 1.6), ("vat", 2.9, 6.9), ("line", -3.6, 5.2), ("door", 0, -4.6),
+         ("ducks", 1.2, 5.6), ("stove", 4.5, 5.0), ("gate", 0, 8.6)]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--url", default="http://127.0.0.1:5179")
+    ap.add_argument("--shots", default="docs/shots")
+    ap.add_argument("--quality", default="low", help="验证用画质档（软件渲染时用 low 更快）")
+    args = ap.parse_args()
+    shots = Path(args.shots)
+    shots.mkdir(parents=True, exist_ok=True)
+
+    results = []
+
+    def check(name, ok, detail=""):
+        results.append({"name": name, "ok": bool(ok), "detail": detail})
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(args=CHROME_ARGS)
+        page = browser.new_page(viewport={"width": 1280, "height": 800})
+        page.set_default_timeout(300000)
+        errors, bad = [], []
+        page.on("pageerror", lambda e: errors.append(str(e)[:200]))
+        page.on("console", lambda m: errors.append("console: " + m.text[:200]) if m.type == "error" else None)
+        page.on("response", lambda r: bad.append(f"{r.status} {r.url}") if r.status >= 400 else None)
+
+        page.goto(f"{args.url}/?q={args.quality}", wait_until="load", timeout=60000)
+        page.wait_for_function("window.__ready===true", timeout=240000)
+        page.wait_for_timeout(2500)
+
+        def snap():
+            return page.evaluate("""() => {
+                const s = window.__game.chores.snapshot();
+                return { time: +s.time.toFixed(1), finished: s.finished, carrying: s.carrying,
+                         tasks: s.tasks.map(t => t.step + '/' + t.steps), result: s.result };
+            }""")
+
+        def world():
+            return page.evaluate("() => window.__game.choreWorld.state()")
+
+        def prompt():
+            return page.evaluate("""() => {
+                const e = document.getElementById('prompt');
+                return e.hidden ? null : e.textContent;
+            }""")
+
+        # 1. 启动与 HUD
+        check("启动无报错", not errors, "; ".join(errors[:3]))
+        check("无 4xx/5xx", not bad, "; ".join(bad[:3]))
+        check("任务清单 5 条", page.evaluate("()=>document.querySelectorAll('#tasklist li').length") == 5)
+        check("倒计时显示", "后天黑" in page.evaluate("()=>document.getElementById('clocktext').textContent"))
+        page.screenshot(path=str(shots / "verify_start.png"))
+
+        # 2. WASD
+        z0 = page.evaluate("()=>window.__game.player.z()")
+        page.mouse.click(640, 400)
+        page.keyboard.down("w")
+        page.wait_for_timeout(8000)
+        page.keyboard.up("w")
+        page.wait_for_timeout(1200)
+        z1 = page.evaluate("()=>window.__game.player.z()")
+        check("按住 W 向北移动", z1 < z0 - 0.5, f"z {z0:.2f} → {z1:.2f}")
+
+        # 3. 碰撞（纯逻辑走位，不依赖帧率）。需要 dev 服务（要从 /src 动态导入模块）；
+        #    跑在打包产物上时自动跳过。
+        col = page.evaluate("""async () => {
+            let mod;
+            try { mod = await import('/src/game/collision.js'); }
+            catch (e) { return { error: String(e).slice(0, 80) }; }
+            const boxes = window.__game.boxes, R = 0.32;
+            const walk = (x, z, dx, dz, steps) => {
+                for (let i = 0; i < steps; i++) { const r = mod.resolveCircle(x + dx*0.1, z + dz*0.1, R, boxes); x = r.x; z = r.z; }
+                return { x: +x.toFixed(2), z: +z.toFixed(2) };
+            };
+            return { north: walk(0, 4.2, 0, -1, 300), south: walk(0, 4.2, 0, 1, 300),
+                     east: walk(0, 4.2, 1, 0, 300), west: walk(0, 4.2, -1, 0, 300),
+                     big: boxes.filter(b => (b.max.x-b.min.x) > 15 && (b.max.z-b.min.z) > 15).length };
+        }""")
+        if "error" in col:
+            print("SKIP 碰撞逻辑检查（需要 dev 服务）：" + col["error"])
+        else:
+            check("向北被北屋挡住", col["north"]["z"] > -6.0, str(col["north"]))
+            check("向南被南墙挡住", col["south"]["z"] < 9.2, str(col["south"]))
+            check("向东被挡住", col["east"]["x"] < 11.0, str(col["east"]))
+            check("向西被挡住", col["west"]["x"] > -11.0, str(col["west"]))
+            check("没有误挡全院的巨盒", col["big"] == 0, str(col["big"]))
+
+        # 4. 远离交互点按 E 不应有任何效果
+        page.evaluate("()=>window.__game.teleport(0,0)")
+        page.wait_for_timeout(800)
+        page.keyboard.press("e")
+        page.wait_for_timeout(800)
+        s = snap()
+        check("无交互点时按 E 无效", prompt() is None and all(t.startswith("0/") for t in s["tasks"]), str(s["tasks"]))
+
+        # 5. 家务全流程
+        for name, x, z in SPOTS:
+            page.evaluate(f"()=>window.__game.teleport({x},{z})")
+            page.wait_for_timeout(1000)
+            pr = prompt()
+            page.keyboard.press("e")
+            page.wait_for_timeout(1300)
+            check(f"交互点 {name} 出现提示", pr is not None and pr.startswith("按 E"), str(pr))
+            if name == "line":
+                page.screenshot(path=str(shots / "verify_mid.png"))
+
+        s = snap()
+        w = world()
+        check("5 件家务全部完成", s["finished"] and s["result"] and s["result"]["done"] == 5, json.dumps(s["result"], ensure_ascii=False))
+        check("结算面板可见", page.evaluate("()=>!document.getElementById('result').hidden"))
+        check("结算文案正确", page.evaluate("()=>document.getElementById('rgrade').textContent") == "评：利索")
+        check("表现状态正确", w["vatWater"] and w["grain"] and w["flame"] and not w["cloths"][0], json.dumps(w, ensure_ascii=False))
+        page.screenshot(path=str(shots / "verify_done.png"))
+
+        # 6. 重开
+        page.keyboard.press("r")
+        page.wait_for_timeout(1300)
+        s = snap()
+        w = world()
+        check("R 重开重置任务", not s["finished"] and all(t.startswith("0/") for t in s["tasks"]))
+        check("R 重开重置表现", not w["vatWater"] and not w["grain"] and not w["flame"] and w["cloths"][0])
+        check("R 重开隐藏结算面板", page.evaluate("()=>document.getElementById('result').hidden"))
+        check("R 重开角色回起点", abs(page.evaluate("()=>window.__game.player.z()") - 4.2) < 0.2)
+
+        # 7. 超时结算
+        page.evaluate("()=>window.__game.chores.setTime(0.3)")
+        page.wait_for_timeout(2500)
+        s = snap()
+        check("超时进入结算", s["finished"] and s["result"]["reason"] == "timeout")
+        check("超时评级", page.evaluate("()=>document.getElementById('rgrade').textContent") == "评：手忙脚乱")
+        page.screenshot(path=str(shots / "verify_timeout.png"))
+
+        check("全程无报错", not errors, "; ".join(errors[:3]))
+        check("全程无 4xx/5xx", not bad, "; ".join(bad[:3]))
+        browser.close()
+
+    failed = [r for r in results if not r["ok"]]
+    for r in results:
+        print(("PASS " if r["ok"] else "FAIL ") + r["name"] + (f"  [{r['detail']}]" if r["detail"] and not r["ok"] else ""))
+    print(f"\n{len(results) - len(failed)}/{len(results)} 通过")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

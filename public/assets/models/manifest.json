@@ -1,0 +1,98 @@
+[
+ {
+  "file": "hoe.glb",
+  "name": "锄头",
+  "category": "农具与载具",
+  "source": "GitHub CC0 精选",
+  "origin": "github-curated/锄头.glb",
+  "dims": [
+   0.085,
+   0.24,
+   0.071
+  ],
+  "kb": 6,
+  "resourcePath": "kit-textures/survival/",
+  "externalImages": [
+   "Textures/colormap.png"
+  ]
+ },
+ {
+  "file": "shovel.glb",
+  "name": "铁锹",
+  "category": "农具与载具",
+  "source": "GitHub CC0 精选",
+  "origin": "github-curated/铁锹.glb",
+  "dims": [
+   0.071,
+   0.29,
+   0.031
+  ],
+  "kb": 11,
+  "resourcePath": "kit-textures/survival/",
+  "externalImages": [
+   "Textures/colormap.png"
+  ]
+ },
+ {
+  "file": "wheelbarrow.glb",
+  "name": "独轮车_木质单轮",
+  "category": "农具与载具",
+  "source": "GitHub CC0 精选",
+  "origin": "github-curated/独轮车_木质单轮.glb",
+  "dims": [
+   0.75,
+   0.77,
+   2.119
+  ],
+  "kb": 48,
+  "resourcePath": "",
+  "externalImages": []
+ },
+ {
+  "file": "wooden_bucket.glb",
+  "name": "木桶",
+  "category": "生活道具",
+  "source": "GitHub CC0 精选",
+  "origin": "github-curated/木桶.glb",
+  "dims": [
+   0.76,
+   0.679,
+   0.679
+  ],
+  "kb": 26,
+  "resourcePath": "kit-textures/food/",
+  "externalImages": [
+   "Textures/colormap.png"
+  ]
+ },
+ {
+  "file": "duck.glb",
+  "name": "鸭",
+  "category": "动物",
+  "source": "Quaternius / Gobkit / Kenney（CC0）",
+  "origin": "animals-animated/鸭_带动画.glb",
+  "dims": [
+   0.364,
+   0.469,
+   0.437
+  ],
+  "kb": 88,
+  "resourcePath": "",
+  "externalImages": []
+ },
+ {
+  "file": "fence.glb",
+  "name": "木栅栏_Q",
+  "category": "建筑与场景",
+  "source": "GitHub CC0 精选",
+  "origin": "github-curated/木栅栏_Q.glb",
+  "dims": [
+   0.791,
+   0.326,
+   0.026
+  ],
+  "kb": 12,
+  "resourcePath": "kit-textures/food/",
+  "externalImages": []
+ }
+]

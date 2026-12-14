@@ -1,0 +1,349 @@
+{
+ "_fetched": "2026-12-07",
+ "_source": "https://api.polyhaven.com/info/{slug}",
+ "assets": {
+  "island_tree_02": {
+   "name": "Island Tree 02",
+   "polycount": 1762064,
+   "dimensions": [
+    8485.51321029663,
+    4078.6155462265015,
+    3408.9039135724306
+   ],
+   "authors": {
+    "Rob Tuytel": "scanning, processing",
+    "Rico Cilliers": "cleanup, processing"
+   },
+   "date_published": 1666742400,
+   "max_resolution": [
+    8192,
+    8192
+   ],
+   "categories": [
+    "nature",
+    "plants",
+    "trees"
+   ],
+   "tags": [
+    "tree",
+    "natural",
+    "nature",
+    "green",
+    "plant",
+    "outdoor",
+    "leaf",
+    "botany",
+    "leaves",
+    "forest",
+    "bush",
+    "jungle",
+    "foliage",
+    "small",
+    "geometry nodes",
+    "trunk",
+    "bark",
+    "island",
+    "coastal"
+   ],
+   "description": "Free 8K model of a small coastal island tree with a twisted, weathered trunk and sprawling dense green foliage; detailed bark and branched canopy.",
+   "files_hash": "3a84f533aea7fd65ad3ac2e53c2038d8782fd66d"
+  },
+  "dead_tree_trunk_02": {
+   "name": "Dead Tree Trunk 02",
+   "polycount": 155864,
+   "dimensions": [
+    4053.7197589874268,
+    1056.6102862358093,
+    1055.4723739624023
+   ],
+   "authors": {
+    "Jenelle van Heerden": "Photography",
+    "Rico Cilliers": "processing"
+   },
+   "date_published": 1707177600,
+   "max_resolution": [
+    8192,
+    8192
+   ],
+   "categories": [
+    "nature",
+    "plants",
+    "trees",
+    "collection: verdant_trail"
+   ],
+   "tags": [
+    "trunk",
+    "log",
+    "tree trunk",
+    "dead",
+    "decayed",
+    "dry",
+    "rough texture",
+    "forest floor",
+    "stump",
+    "bark",
+    "woodland",
+    "debris",
+    "environment",
+    "ground cover"
+   ],
+   "description": "Free 8K 3D model of a dead tree trunk - decayed, dry log with rough bark, lichen and broken stub; great for woodland debris, stump or forest-floor ground cover.",
+   "files_hash": "0f6fb24c57fc368a36a02efe96bd2e838320575b"
+  },
+  "tree_stump_02": {
+   "name": "Tree Stump 02",
+   "polycount": 62345,
+   "dimensions": [
+    1521.6976404190063,
+    1392.5331234931946,
+    522.0921486616135
+   ],
+   "authors": {
+    "Rob Tuytel": "All"
+   },
+   "date_published": 1691366400,
+   "max_resolution": [
+    8192,
+    8192
+   ],
+   "categories": [
+    "nature",
+    "plants",
+    "ground cover",
+    "trees",
+    "collection: pine_forest"
+   ],
+   "tags": [
+    "woodland",
+    "tree",
+    "stump",
+    "dead",
+    "environment",
+    "trunk",
+    "bark",
+    "forest",
+    "natural",
+    "forest floor",
+    "dry",
+    "dead tree",
+    "decayed",
+    "mossy",
+    "moss",
+    "rough texture",
+    "roots",
+    "leaf",
+    "leaves"
+   ],
+   "description": "Free 8K model of a decayed, mossy tree stump with rough bark, exposed roots and leaf-littered forest floor - detailed, dry textures and natural irregular shape.",
+   "files_hash": "014e407e84af210a9ec49adba0505c7581706544"
+  },
+  "nettle_plant": {
+   "name": "Nettle Plant",
+   "polycount": 46195,
+   "dimensions": [
+    1084.1034203767776,
+    94.6834422647953,
+    218.78226287662983
+   ],
+   "authors": {
+    "Rob Tuytel": "Photography",
+    "Rico Cilliers": "modeling"
+   },
+   "date_published": 1664323200,
+   "max_resolution": [
+    8192,
+    8192
+   ],
+   "categories": [
+    "nature",
+    "plants",
+    "ground cover",
+    "collection: the_shed"
+   ],
+   "tags": [
+    "nettle",
+    "plant",
+    "green",
+    "nature",
+    "shrub",
+    "outdoor",
+    "leaf",
+    "bush",
+    "botany",
+    "leaves",
+    "forest",
+    "jungle",
+    "foliage",
+    "field",
+    "meadow",
+    "natural",
+    "floral"
+   ],
+   "description": "Free 8K photoreal nettle plant model: slender stems with serrated green leaves, multiple sprigs, detailed veins and a natural wet sheen.",
+   "files_hash": "8f65dcb085e502c39e2abfa0161f4de2b43c6096"
+  },
+  "weed_plant_02": {
+   "name": "Weed Plant 02",
+   "polycount": 17062,
+   "dimensions": [
+    2125.253051519394,
+    290.9194082021713,
+    75.0729264691472
+   ],
+   "authors": {
+    "Rob Tuytel": "Photography",
+    "Rico Cilliers": "Modeling"
+   },
+   "date_published": 1663891200,
+   "max_resolution": [
+    8192,
+    8192
+   ],
+   "categories": [
+    "nature",
+    "plants",
+    "ground cover",
+    "collection: the_shed"
+   ],
+   "tags": [
+    "nature",
+    "natural",
+    "bush",
+    "shrub",
+    "green",
+    "plant",
+    "outdoor",
+    "leaf",
+    "botany",
+    "leaves",
+    "forest",
+    "jungle",
+    "foliage",
+    "small",
+    "field",
+    "meadow"
+   ],
+   "description": "Free 8K model of small weed clusters with glossy green leaves, reddish stems and yellowing edges - photoreal low-growing groundcover with natural detail.",
+   "files_hash": "ec3ea7f56c7504415056b28465ce384a4f884f6c"
+  },
+  "fern_02": {
+   "name": "Fern 02",
+   "polycount": 6232,
+   "dimensions": [
+    1972.5302457809448,
+    1724.0281701087952,
+    427.6947118341923
+   ],
+   "authors": {
+    "Rob Tuytel": "scanning",
+    "Rico Cilliers": "modeling"
+   },
+   "date_published": 1653609600,
+   "max_resolution": [
+    8192,
+    8192
+   ],
+   "categories": [
+    "plants",
+    "nature",
+    "collection: smugglers_cove",
+    "collection: pine_forest"
+   ],
+   "tags": [
+    "plant",
+    "fern",
+    "foliage",
+    "jungle",
+    "shrub",
+    "bush",
+    "leaf",
+    "leaves",
+    "green",
+    "nature",
+    "forest",
+    "outdoor"
+   ],
+   "description": "Free 8K model of four realistic fern clumps featuring detailed serrated fronds, varied silhouettes and rich dappled green foliage.",
+   "files_hash": "36e2a53d7f23f422640ad368c1f27745de2fef82"
+  },
+  "grass_bermuda_01": {
+   "name": "Grass Bermuda 01",
+   "polycount": 223596,
+   "dimensions": [
+    3135.906159877777,
+    1073.481559753418,
+    1059.9278211593628
+   ],
+   "authors": {
+    "Rico Cilliers": "All"
+   },
+   "date_published": 1649980800,
+   "max_resolution": [
+    8192,
+    8192
+   ],
+   "categories": [
+    "grass",
+    "nature",
+    "ground cover",
+    "collection: smugglers_cove"
+   ],
+   "tags": [
+    "plant",
+    "grass",
+    "nature",
+    "shrub",
+    "field",
+    "foliage",
+    "natural",
+    "outdoor",
+    "botany",
+    "small",
+    "green",
+    "bermuda"
+   ],
+   "description": "Free 8K model of dense Bermuda grass tuft with fine blades, varied green-yellow tones and a natural, slightly wild groundcover look. Geometry nodes scatter system.",
+   "files_hash": "323cb789e567505e39afaf9b36b51dcb9d39bbd8"
+  },
+  "grass_medium_01": {
+   "name": "Grass Medium 01",
+   "polycount": 1606633,
+   "dimensions": [
+    7266.327619552612,
+    1259.2098712921143,
+    1177.0583391189575
+   ],
+   "authors": {
+    "Rob Tuytel": "Photography",
+    "Rico Cilliers": "Modeling"
+   },
+   "date_published": 1659052800,
+   "max_resolution": [
+    8192,
+    8192
+   ],
+   "categories": [
+    "grass",
+    "nature",
+    "ground cover",
+    "collection: pine_forest"
+   ],
+   "tags": [
+    "plant",
+    "grass",
+    "nature",
+    "green",
+    "shrub",
+    "outdoor",
+    "field",
+    "meadow",
+    "natural",
+    "foliage",
+    "small",
+    "botany"
+   ],
+   "description": "Free 8K grass model: dense medium tuft with varied green blades, natural meadow tones and wispy outer fronds for realistic ground cover. Geometry nodes scatter system.",
+   "files_hash": "3566804217f7a9f53740e97bea507f573795af61"
+  }
+ }
+}

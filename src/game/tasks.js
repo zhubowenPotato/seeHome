@@ -1,0 +1,132 @@
+/**
+ * 傍晚家务循环（纯逻辑，不依赖 three / DOM，可单独验证）。
+ *
+ * 一局：天黑前把 5 件家务做完。每件由 1~2 步组成，每步对应一个交互点（POI）。
+ * 两步的任务第一步会拿到东西（carry），第二步需要带着它（need）去交付。
+ */
+
+export const TOTAL_TIME = 240;   // 秒：天黑前的总时长
+
+/** 交互点：世界坐标 + 触发半径（米）。半径按"角色被碰撞体挡在多远处还能摸到"定的。 */
+export const POI = {
+  well:  { x: -4.6, z: 1.6,  r: 2.2, label: '水井' },
+  vat:   { x: 3.6,  z: 6.9,  r: 1.6, label: '水缸' },
+  line:  { x: -6.2, z: 5.2,  r: 3.0, label: '晾衣绳' },
+  door:  { x: 0,    z: -5.0, r: 1.8, label: '北屋门口' },
+  ducks: { x: 1.95, z: 4.9,  r: 1.8, label: '鸭子' },
+  stove: { x: 6.4,  z: 5.4,  r: 2.9, label: '灶台' },
+  gate:  { x: 0,    z: 9.0,  r: 1.8, label: '院门' }
+};
+
+export const TASKS = [
+  { id: 'water',   name: '挑水',   steps: [
+    { poi: 'well', verb: '打水', carry: 'bucket' },
+    { poi: 'vat',  verb: '把水倒进水缸', need: 'bucket' }
+  ] },
+  { id: 'clothes', name: '收衣服', steps: [
+    { poi: 'line', verb: '收下衣服', carry: 'bundle' },
+    { poi: 'door', verb: '把衣服送进屋', need: 'bundle' }
+  ] },
+  { id: 'feed',  name: '喂鸭',   steps: [{ poi: 'ducks', verb: '撒谷子喂鸭' }] },
+  { id: 'fire',  name: '生火',   steps: [{ poi: 'stove', verb: '添柴生火' }] },
+  { id: 'gate',  name: '关院门', steps: [{ poi: 'gate',  verb: '关上院门' }] }
+];
+
+const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+export function createChores(totalTime = TOTAL_TIME) {
+  let time, finished, result, step;
+
+  const taskOf = (id) => TASKS.find(t => t.id === id);
+  const isDone = (id) => step[id] >= taskOf(id).steps.length;
+  const currentStep = (id) => {
+    const t = taskOf(id);
+    return step[id] < t.steps.length ? t.steps[step[id]] : null;
+  };
+
+  function reset() {
+    time = totalTime;
+    finished = false;
+    result = null;
+    step = Object.fromEntries(TASKS.map(t => [t.id, 0]));
+  }
+  reset();
+
+  /** 玩家当前位置能触发哪些"当前这一步"，按距离取最近的一个。 */
+  function candidates(x, z) {
+    const out = [];
+    for (const t of TASKS) {
+      const s = currentStep(t.id);
+      if (!s) continue;
+      const p = POI[s.poi];
+      const d = Math.hypot(x - p.x, z - p.z);
+      if (d <= p.r) out.push({ task: t, step: s, poi: p, d });
+    }
+    return out.sort((a, b) => a.d - b.d);
+  }
+
+  function promptAt(x, z) {
+    if (finished) return null;
+    const c = candidates(x, z)[0];
+    return c ? { taskId: c.task.id, poi: c.step.poi, text: `按 E ${c.step.verb}` } : null;
+  }
+
+  function interact(x, z) {
+    if (finished) return [];
+    const c = candidates(x, z)[0];
+    if (!c) return [];
+    step[c.task.id]++;
+    const ev = { taskId: c.task.id, poi: c.step.poi, taskDone: isDone(c.task.id) };
+    if (TASKS.every(t => isDone(t.id))) finish('all');
+    return [ev];
+  }
+
+  function finish(reason) {
+    finished = true;
+    const left = TASKS.filter(t => !isDone(t.id)).length;
+    let grade, title;
+    if (reason === 'all' && time >= 60) { grade = '利索'; title = '赶在天黑前收工'; }
+    else if (reason === 'all') { grade = '还行'; title = '忙到点灯才收工'; }
+    else { grade = '手忙脚乱'; title = `天黑了，还有 ${left} 件没干完`; }
+    result = {
+      reason, grade, title,
+      done: TASKS.length - left, total: TASKS.length,
+      used: totalTime - time, left
+    };
+  }
+
+  function update(dt) {
+    if (finished) return;
+    time = Math.max(0, time - dt);
+    if (time <= 0) finish('timeout');
+  }
+
+  /** 手上正拿着什么：处于"需要交付"的那一步时才有。 */
+  function carrying() {
+    for (const t of TASKS) {
+      const s = currentStep(t.id);
+      if (s?.need) return s.need;
+    }
+    return null;
+  }
+
+  function snapshot() {
+    return {
+      time, total: totalTime, finished, result,
+      dusk: 1 - time / totalTime,                       // 0 = 刚开工，1 = 天黑
+      carrying: carrying(),
+      tasks: TASKS.map(t => ({
+        id: t.id, name: t.name,
+        done: isDone(t.id),
+        step: step[t.id], steps: t.steps.length,
+        hint: currentStep(t.id)?.verb ?? ''
+      }))
+    };
+  }
+
+  return {
+    update, promptAt, interact, snapshot, restart: reset, fmt,
+    /** 仅供自动化验证：直接把剩余时间拨到 t 秒 */
+    setTime(t) { time = Math.max(0, Math.min(totalTime, t)); }
+  };
+}
