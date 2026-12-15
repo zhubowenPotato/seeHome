@@ -256,8 +256,46 @@ export function createChoreWorld({ yard, player, particles = null }) {
     cloths.forEach(c => { c.visible = true; c.scale.setScalar(1); });
   }
 
+  /** 存档用：只记"结果状态"，动画中间态（衣物飞行、水位上升）读档时直接落到终态 */
+  function serialize() {
+    return {
+      vatWater: water.visible,
+      grain: grain.visible,
+      flame: fireOn,
+      cloths: cloths.map(c => c.visible),
+      gate: gateTarget === 0
+    };
+  }
+
+  /** 读档：先回到干净状态，再按存档恢复；手上拿的东西由家务逻辑推导后用 setCarrying 设置 */
+  function restore(s) {
+    reset();
+    if (!s) return;
+    water.visible = !!s.vatWater;
+    water.position.y = WATER_TOP;
+    grain.visible = !!s.grain;
+    fireOn = !!s.flame;
+    flame.visible = fireOn;
+    fireLight.intensity = fireOn ? 9 : 0;
+    cloths.forEach((c, i) => { c.visible = s.cloths?.[i] !== false; });
+    if (s.gate) {
+      gateTarget = 0;
+      leaves[0].rotation.y = 0;
+      leaves[1].rotation.y = 0;
+    }
+  }
+
+  /** 读档后按"手上拿着什么"显示水桶 / 衣服 */
+  function setCarrying(what) {
+    bucket.visible = what === 'bucket';
+    bundle.visible = what === 'bundle';
+    if (bucket.visible) keepBucketUpright();
+  }
+
   return {
-    group, apply, update, reset,
+    group, apply, update, reset, serialize, restore, setCarrying,
+    /** 谷子撒在哪（鸭子会走过去吃） */
+    grainCenter: DUCKS,
     /** 仅供自动化验证读取当前表现状态 */
     state: () => ({
       bucket: bucket.visible,

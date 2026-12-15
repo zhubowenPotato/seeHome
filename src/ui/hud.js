@@ -10,11 +10,13 @@ const stars = (n) => '★'.repeat(n) + '☆'.repeat(Math.max(0, 3 - n));
 /**
  * @param {() => void} onRestart 「再来一次」
  * @param {() => void} onNext    「下一天」
+ * @param {() => void} onEnding  「看结局」（五天全部通关后出现）
  */
-export function createHud(onRestart, onNext) {
+export function createHud(onRestart, onNext, onEnding) {
   const list = $('tasklist');
   $('again').onclick = onRestart;
   $('next').onclick = onNext;
+  $('to-ending').onclick = onEnding;
   let lastKey = '';
   let lastGuide = '';
   let lastArrow = '';
@@ -32,6 +34,7 @@ export function createHud(onRestart, onNext) {
     else if (extra.unlockedNext) notes.push(`解锁了第 ${extra.day + 1} 天`);
     $('rnote').textContent = notes.join('　');
     $('next').hidden = !extra.nextDay;
+    $('to-ending').hidden = !extra.allDone;
     $('result').hidden = false;
   }
 

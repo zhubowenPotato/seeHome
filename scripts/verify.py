@@ -9,6 +9,7 @@
 """
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -129,6 +130,16 @@ def main():
         page.wait_for_timeout(800)
         check("再按 Esc 继续游戏", page.evaluate("()=>window.__game.mode") == "playing")
 
+        # 1c. 切走窗口自动暂停
+        page.evaluate("()=>window.dispatchEvent(new Event('blur'))")
+        page.wait_for_timeout(700)
+        check("窗口失焦自动暂停",
+              page.evaluate("()=>window.__game.mode") == "paused"
+              and not page.evaluate("()=>document.querySelector('[data-screen=pause]').hidden"))
+        page.click('.screen[data-screen="pause"] button[data-act="resume"]')
+        page.wait_for_timeout(600)
+        check("自动暂停后可以继续", page.evaluate("()=>window.__game.mode") == "playing")
+
         # 2. WASD
         z0 = page.evaluate("()=>window.__game.player.z()")
         page.mouse.click(640, 400)
@@ -227,6 +238,27 @@ def main():
         check("结算提示音已触发", a["settle"] >= 1, json.dumps(a))
         check("粒子反馈已触发", page.evaluate("()=>window.__game.particles.spawned") > 0,
               str(page.evaluate("()=>window.__game.particles.spawned")))
+        check("环境音已启动", a["ambient"] >= 1, json.dumps(a))
+        audio_state = page.evaluate("()=>window.__game.sfx.state")
+        if audio_state == "running":
+            check("配乐已播放", a["music"] >= 1, json.dumps(a))
+        else:
+            print(f"SKIP 配乐检查（AudioContext 状态：{audio_state}）")
+
+        # 鸭子：喂食后围到谷子边啄食
+        duck_state = page.evaluate("()=>window.__game.ducks.state()")
+        grain = page.evaluate("()=>window.__game.choreWorld.grainCenter")
+        check("鸭子围到谷子边啄食",
+              len(duck_state) == 2 and all(
+                  d["state"] in ("peck", "toGrain", "wander")
+                  and math.hypot(d["x"] - grain["x"], d["z"] - grain["z"]) < 1.2
+                  for d in duck_state),
+              json.dumps(duck_state, ensure_ascii=False))
+        check("鸭叫音效已触发", a["quack"] >= 1, json.dumps(a))
+        check("当天装饰已布置",
+              page.evaluate("()=>window.__game.decor.day") == args.day
+              and page.evaluate("()=>window.__game.decor.count") > 0,
+              f"day={page.evaluate('()=>window.__game.decor.day')} count={page.evaluate('()=>window.__game.decor.count')}")
 
         # 5c. 多日进度：解锁下一天
         camp = page.evaluate("()=>JSON.parse(localStorage.getItem('seeHome.campaign')||'null')")
@@ -272,6 +304,81 @@ def main():
         best2 = page.evaluate("()=>JSON.parse(localStorage.getItem('seeHome.best')||'null')")
         check("较差成绩不覆盖最佳", best2 is not None and best2.get("stars") == 3, json.dumps(best2, ensure_ascii=False))
         page.screenshot(path=str(shots / "verify_timeout.png"))
+
+        # 8. 局内进度存档：做一步家务 → 刷新 → 读档接着做 → R 重开清存档
+        page.goto(f"{args.url}/?q={args.quality}&day={args.day}", wait_until="load", timeout=60000)
+        page.wait_for_function("window.__ready===true", timeout=240000)
+        page.wait_for_timeout(2000)
+        page.click('button[data-act="start"]')
+        page.wait_for_timeout(600)
+        page.click('button[data-act="begin"]')
+        page.wait_for_timeout(1200)
+        page.evaluate("()=>window.__game.teleport(-3.3,1.6)")
+        page.wait_for_timeout(1000)
+        page.keyboard.press("e")
+        page.wait_for_timeout(1200)
+        saved = page.evaluate(f"()=>JSON.parse(localStorage.getItem('seeHome.day.{args.day}')||'null')")
+        check("局内进度已存档",
+              saved is not None and saved.get("chores", {}).get("steps", {}).get("water") == 1,
+              json.dumps(saved, ensure_ascii=False))
+
+        page.reload(wait_until="load", timeout=60000)
+        page.wait_for_function("window.__ready===true", timeout=240000)
+        page.wait_for_timeout(2000)
+        page.click('button[data-act="start"]')
+        page.wait_for_timeout(600)
+        check("日记面板提示进度已保留", not page.evaluate("()=>document.getElementById('day-resume').hidden"))
+        page.click('button[data-act="begin"]')
+        page.wait_for_timeout(1500)
+        s = snap()
+        check("刷新后读档接着做",
+              page.evaluate("()=>window.__game.mode") == "playing" and s["tasks"][0].startswith("1/"),
+              str(s["tasks"]))
+        check("读档后角色回到上次位置",
+              abs(page.evaluate("()=>window.__game.player.x()") + 3.3) < 0.3
+              and abs(page.evaluate("()=>window.__game.player.z()") - 1.6) < 0.3,
+              f"x={page.evaluate('()=>window.__game.player.x()')} z={page.evaluate('()=>window.__game.player.z()')}")
+        page.keyboard.press("r")
+        page.wait_for_timeout(1200)
+        check("R 重开清除当天存档",
+              page.evaluate(f"()=>localStorage.getItem('seeHome.day.{args.day}')") is None)
+
+        # 9. 通关结局：前四天设成三星，做完三件后超时结算 → 五天通关 → 结局演出 → 回标题
+        page.evaluate("""() => localStorage.setItem('seeHome.campaign',
+            JSON.stringify({unlocked:5, stars:{1:3,2:3,3:3,4:3}, current:5}))""")
+        page.goto(f"{args.url}/?q={args.quality}&day=5", wait_until="load", timeout=60000)
+        page.wait_for_function("window.__ready===true", timeout=240000)
+        page.wait_for_timeout(2000)
+        check("第 5 天装饰是年关主题",
+              page.evaluate("()=>window.__game.decor.day") == 5
+              and page.evaluate("()=>window.__game.decor.count") >= 4,
+              f"count={page.evaluate('()=>window.__game.decor.count')}")
+        page.click('button[data-act="start"]')
+        page.wait_for_timeout(600)
+        page.click('button[data-act="begin"]')
+        page.wait_for_timeout(1200)
+        for (x, z) in [(1.2, 5.6), (4.5, 5.0), (0, 8.6)]:
+            page.evaluate(f"()=>window.__game.teleport({x},{z})")
+            page.wait_for_timeout(1000)
+            page.keyboard.press("e")
+            page.wait_for_timeout(1200)
+        page.evaluate("()=>window.__game.chores.setTime(0.3)")
+        page.wait_for_function("()=>window.__game.chores.finished", timeout=60000)
+        page.wait_for_timeout(1500)
+        check("五天通关后出现看结局按钮", not page.evaluate("()=>document.getElementById('to-ending').hidden"))
+        check("结算提示五天都过完了",
+              "五天" in (page.evaluate("()=>document.getElementById('rnote').textContent") or ""))
+        page.click("#to-ending")
+        page.wait_for_timeout(2500)
+        check("进入结局演出",
+              page.evaluate("()=>window.__game.mode") == "ending"
+              and not page.evaluate("()=>document.getElementById('ending').hidden"))
+        page.screenshot(path=str(shots / "verify_ending.png"))
+        page.click("#ending-back")
+        page.wait_for_timeout(2000)
+        check("结局结束后回到标题",
+              page.evaluate("()=>window.__game.mode") == "title"
+              and not page.evaluate("()=>document.getElementById('menus').hidden"))
 
         check("全程无报错", not errors, "; ".join(errors[:3]))
         check("全程无 4xx/5xx", not bad, "; ".join(bad[:3]))

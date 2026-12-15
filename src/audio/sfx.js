@@ -1,17 +1,30 @@
 /**
- * 程序化音效：全部用 Web Audio 实时合成，不使用任何第三方音频文件。
+ * 程序化音效与配乐：全部用 Web Audio 实时合成，不使用任何第三方音频文件。
  *
  * 浏览器要求用户手势后才能出声，所以首次按键/点击时要调用 unlock()。
  * 环境里没有 AudioContext（老浏览器、无头环境）时所有方法静默降级，
  * 但 stats 计数照常累加，便于自动化验证。
+ *
+ * 声音分层：
+ *   - 事件音：脚步、交互、灶火、结算、鸭叫
+ *   - 环境音：风声（低通噪声 + 缓慢起伏）、虫鸣、远处犬吠
+ *   - 配乐：五声音阶的拨弦音，缓慢随机游走
  */
 export function createSfx() {
-  const stats = { steps: 0, interact: 0, fire: 0, settle: 0 };
+  const stats = { steps: 0, interact: 0, fire: 0, settle: 0, ambient: 0, music: 0, quack: 0 };
   let ctx = null;
   let master = null;
   let fire = null;          // 灶火循环节点
   let muted = false;
   let volume = 0.8;
+
+  let bedsStarted = false;
+  let ambientGain = null;
+  let musicGain = null;
+  let ambientOn = true;
+  let musicVolume = 0.5;
+  let ambientTimer = null;
+  let musicTimer = null;
 
   function applyGain() {
     if (master) master.gain.value = muted ? 0 : 0.6 * volume;
@@ -49,10 +62,134 @@ export function createSfx() {
     osc.stop(t0 + dur + 0.02);
   }
 
+  /* ---------------- 环境音与配乐（常驻背景层） ---------------- */
+
+  /** 风声：低通噪声 + 极慢的音量起伏 */
+  function startWind() {
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer(4);
+    src.loop = true;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 380;
+    lp.Q.value = 0.4;
+    const g = ctx.createGain();
+    g.gain.value = 0.05;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 0.09;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = 0.03;
+    lfo.connect(lfoGain).connect(g.gain);
+    src.connect(lp).connect(g).connect(ambientGain);
+    src.start();
+    lfo.start();
+  }
+
+  /** 虫鸣：几声高频短音 */
+  function cricket() {
+    const t0 = ctx.currentTime + 0.05;
+    const n = 3 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      const t = t0 + i * 0.07;
+      osc.type = 'sine';
+      osc.frequency.value = 4200 + Math.random() * 500;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.012, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+      osc.connect(g).connect(ambientGain);
+      osc.start(t);
+      osc.stop(t + 0.06);
+    }
+  }
+
+  /** 远处犬吠：两声带通锯齿波，音量很低 */
+  function dog() {
+    const t0 = ctx.currentTime + 0.05;
+    for (let i = 0; i < 2; i++) {
+      const osc = ctx.createOscillator();
+      const bp = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      const t = t0 + i * 0.28;
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(340, t);
+      osc.frequency.exponentialRampToValueAtTime(190, t + 0.12);
+      bp.type = 'bandpass';
+      bp.frequency.value = 500;
+      bp.Q.value = 2;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.02, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      osc.connect(bp).connect(g).connect(ambientGain);
+      osc.start(t);
+      osc.stop(t + 0.2);
+    }
+  }
+
+  function scheduleAmbient() {
+    ambientTimer = setTimeout(() => {
+      if (ctx && ctx.state === 'running' && ambientOn && !muted) {
+        if (Math.random() < 0.75) cricket(); else dog();
+      }
+      scheduleAmbient();
+    }, 2500 + Math.random() * 5000);
+  }
+
+  /** 配乐：D 大调五声音阶上的拨弦音，音高缓慢随机游走 */
+  const SCALE = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25];
+  let noteIdx = 3;
+
+  function pluck(freq, t, peak = 0.09) {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+    osc.connect(g).connect(musicGain);
+    osc.start(t);
+    osc.stop(t + 1.7);
+  }
+
+  function scheduleMusic() {
+    musicTimer = setTimeout(() => {
+      if (ctx && ctx.state === 'running' && musicVolume > 0 && !muted) {
+        noteIdx = Math.min(SCALE.length - 1, Math.max(0, noteIdx + Math.floor(Math.random() * 3) - 1));
+        const t0 = ctx.currentTime + 0.05;
+        pluck(SCALE[noteIdx], t0);
+        if (Math.random() < 0.35) pluck(SCALE[Math.max(0, noteIdx - 2)] / 2, t0 + 0.02, 0.05);
+        stats.music++;
+      }
+      scheduleMusic();
+    }, 1400 + Math.random() * 1600);
+  }
+
+  /** 首次解锁后启动背景层（只启动一次） */
+  function startBeds() {
+    if (bedsStarted || !ctx) return;
+    bedsStarted = true;
+    ambientGain = ctx.createGain();
+    ambientGain.gain.value = ambientOn ? 1 : 0;
+    ambientGain.connect(master);
+    musicGain = ctx.createGain();
+    musicGain.gain.value = musicVolume;
+    musicGain.connect(master);
+    startWind();
+    stats.ambient++;
+    scheduleAmbient();
+    scheduleMusic();
+  }
+
   return {
     stats,
     get muted() { return muted; },
     get volume() { return volume; },
+    get musicVolume() { return musicVolume; },
+    get ambient() { return ambientOn; },
+    /** AudioContext 状态（'none' = 环境里没有音频设备）；配乐只在 running 时才排程 */
+    get state() { return ctx ? ctx.state : 'none'; },
     setMuted(m) {
       muted = !!m;
       applyGain();
@@ -62,11 +199,23 @@ export function createSfx() {
       volume = Math.min(1, Math.max(0, Number(v) || 0));
       applyGain();
     },
+    /** 配乐音量 0..1 */
+    setMusicVolume(v) {
+      musicVolume = Math.min(1, Math.max(0, Number(v) || 0));
+      if (musicGain) musicGain.gain.value = musicVolume;
+    },
+    /** 环境音开关 */
+    setAmbient(on) {
+      ambientOn = !!on;
+      if (ambientGain) ambientGain.gain.value = ambientOn ? 1 : 0;
+    },
 
-    /** 首次用户手势时调用，解除浏览器的自动播放限制 */
+    /** 首次用户手势时调用，解除浏览器的自动播放限制，并启动环境音与配乐 */
     unlock() {
       const c = ensure();
-      if (c && c.state === 'suspended') c.resume().catch(() => {});
+      if (!c) return;
+      if (c.state === 'suspended') c.resume().catch(() => {});
+      startBeds();
     },
 
     /** 脚步：短促的带通噪声，音高每次随机 */
@@ -94,6 +243,29 @@ export function createSfx() {
       const t0 = ctx.currentTime;
       tone(660, t0, 0.09, 'triangle', 0.18);
       tone(880, t0 + 0.07, 0.12, 'triangle', 0.16);
+    },
+
+    /** 鸭叫：锯齿波过带通，音高和共振峰一起下滑 */
+    quack() {
+      stats.quack++;
+      if (muted || !ensure()) return;
+      const t0 = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const bp = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(520, t0);
+      osc.frequency.exponentialRampToValueAtTime(360, t0 + 0.14);
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1100, t0);
+      bp.frequency.exponentialRampToValueAtTime(700, t0 + 0.14);
+      bp.Q.value = 3;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.07, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+      osc.connect(bp).connect(g).connect(master);
+      osc.start(t0);
+      osc.stop(t0 + 0.2);
     },
 
     /** 灶火：低通噪声循环，开/关带淡入淡出 */

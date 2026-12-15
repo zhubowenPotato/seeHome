@@ -132,8 +132,29 @@ export function createChores(totalTime = TOTAL_TIME, taskIds = null) {
     };
   }
 
+  /** 存档用：剩余时间与每件家务做到第几步 */
+  function serialize() {
+    return { time: +time.toFixed(2), steps: { ...step } };
+  }
+
+  /** 读档：只接受属于当天的家务 id，步骤数夹在合法范围内；读不到就保持初始状态 */
+  function restore(s) {
+    if (!s || typeof s !== 'object') return false;
+    const left = Number(s.time);
+    time = Number.isFinite(left) ? Math.min(totalTime, Math.max(0, left)) : totalTime;
+    for (const t of list) {
+      const v = Number(s.steps?.[t.id]);
+      step[t.id] = Number.isFinite(v) ? Math.min(t.steps.length, Math.max(0, Math.floor(v))) : 0;
+    }
+    finished = false;
+    result = null;
+    return true;
+  }
+
   return {
-    update, promptAt, interact, snapshot, restart: reset, fmt,
+    update, promptAt, interact, snapshot, restart: reset, fmt, serialize, restore,
+    /** 手上正拿着什么（读档后用来恢复手里的水桶 / 衣服） */
+    carrying,
     /** 本局是否已结算（结算后主循环会冻结角色移动） */
     get finished() { return finished; },
     /** 仅供自动化验证：直接把剩余时间拨到 t 秒 */

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 /**
  * CC0 资产摆放：清单在 public/assets/models/manifest.json（由 assets-1995 的 CC0 件复制而来）。
@@ -42,10 +43,13 @@ export async function loadProps(scene) {
   };
 
   const failed = [];
+  const ducks = [];
   for (const it of LAYOUT) {
     try {
       const gltf = await load(it.file);
-      const obj = gltf.scene.clone(true);
+      // 必须用 SkeletonUtils.clone：普通 clone 会让蒙皮网格共用原骨架，
+      // 结果是模型不跟着摆放位置走（渲染在原点附近）
+      const obj = cloneSkinned(gltf.scene);
       obj.rotation.y = it.ry;
       obj.updateMatrixWorld(true);
       const size = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3());
@@ -66,7 +70,10 @@ export async function loadProps(scene) {
         }
       });
       group.add(obj);
-      if (gltf.animations?.length) {
+      if (it.file === 'duck.glb') {
+        // 鸭子交给 game/ducks.js 做程序化行为（那份自带动画片段有问题，不播）
+        ducks.push(obj);
+      } else if (gltf.animations?.length) {
         const mixer = new THREE.AnimationMixer(obj);
         mixer.clipAction(gltf.animations[0]).play();
         group.userData.mixers = (group.userData.mixers || []).concat(mixer);
@@ -77,6 +84,7 @@ export async function loadProps(scene) {
   }
   if (failed.length) console.warn('props failed:', failed.join(' | '));
   group.userData.failed = failed;
+  group.userData.ducks = ducks;
   scene.add(group);
   return group;
 }

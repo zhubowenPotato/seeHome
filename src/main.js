@@ -19,6 +19,9 @@ import { createMarkers } from './game/markers.js';
 import { createCameraRig } from './game/cameraRig.js';
 import { createParticles } from './game/particles.js';
 import { createCampaign } from './game/campaign.js';
+import { createDucks } from './game/ducks.js';
+import { createDayDecor } from './world/dayDecor.js';
+import { saveDayProgress, loadDayProgress, clearDayProgress } from './game/progress.js';
 
 /** 启动失败时给用户可见的提示，而不是留一个黑屏。 */
 function showError(err) {
@@ -50,12 +53,14 @@ async function start() {
   scene.fog = new THREE.FogExp2(0xc98f66, 0.008);
 
   const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 600);
-  // 预设机位：?view=yard|overview|stove|gate
+  // 预设机位：?view=yard|overview|stove|gate|gateIn
   const VIEWS = {
     yard: { pos: [6.8, 3.6, 7.6], target: [-1.2, 1.1, -3.2] },
     overview: { pos: [0, 26, 21], target: [0, 0, -1.5] },
     stove: { pos: [4.0, 1.9, 8.4], target: [6.4, 0.9, 5.4] },
-    gate: { pos: [1.2, 2.4, 15.5], target: [0, 1.3, 4.0] }
+    gate: { pos: [1.2, 2.4, 15.5], target: [0, 1.3, 4.0] },
+    gateIn: { pos: [0.6, 2.2, 3.6], target: [0, 1.5, 9.6] },     // 从院里看院门（春联、红灯笼在这一面）
+    ducks: { pos: [3.6, 1.1, 7.0], target: [1.95, 0.2, 4.9] }      // 鸭子近景
   };
   const params = new URLSearchParams(location.search);
   const viewName = params.get('view');
@@ -141,6 +146,8 @@ async function start() {
   scene.add(choreWorld.group);
 
   const { boxes } = collectColliders([yard, nature, props, choreWorld.group]);
+  // 每天的视觉差异（纯程序化装饰）：会临时往碰撞列表里加盒子，所以要放在收集之后
+  const decor = createDayDecor({ scene, particles, boxes });
   // 兜底：即使墙体碰撞盒失效，角色也出不了院子
   const BOUNDS = { minX: -10.9, maxX: 10.9, minZ: -11.0, maxZ: 9.0 };
   const input = createInput();
@@ -155,37 +162,44 @@ async function start() {
   let chores = createChores(day.time, day.tasks);
   const hud = createHud(
     () => { restart(); setMode('playing'); },
-    () => { campaign.select(Math.min(campaign.total, day.day + 1)); loadDay(campaign.current); openDayIntro(); }
+    () => { campaign.select(Math.min(campaign.total, day.day + 1)); loadDay(campaign.current); openDayIntro(); },
+    () => startEnding()
   );
   const sfx = createSfx();
   sfx.setVolume(settings.volume);
   sfx.setMuted(settings.muted);
+  sfx.setMusicVolume(settings.music);
+  sfx.setAmbient(settings.ambient);
+  const ducks = createDucks({ objects: props.userData.ducks ?? [], sfx, grain: choreWorld.grainCenter });
   const guide = createGuide({ firstRun: !isTutorialDone() });
   const markers = createMarkers(scene);
   const cameraRig = createCameraRig(camera, controls, boxes);
-  let mode = 'title';                 // 'title' | 'playing' | 'paused'
+  let mode = 'title';                 // 'title' | 'playing' | 'paused' | 'ending'
   let yaw = player.root.rotation.y;
   let wasFinished = false;
   let fireOn = false;
   let stepDist = 0;
+  let saveAcc = 0;                    // 局内进度定时存档的计时
+  let endingT = 0;
   let best = loadBest();
   let lastResult = { best: null, isNew: false, day: day.day, unlockedNext: false, allDone: false, nextDay: false };
 
-  /** 换到第 n 天：重建家务逻辑（任务子集与时长不同） */
+  /** 换到第 n 天：重建家务逻辑（任务子集与时长不同）。不清当天存档——只是切过去看看 */
   function loadDay(n) {
     day = campaign.day(n);
     chores = createChores(day.time, day.tasks);
-    restart();
+    restart({ keepSave: true });
   }
 
   function openDayIntro() {
-    menus.setDay(day);
+    menus.setDay(day, { resume: !!loadDayProgress(day.day) });
     menus.show('day', 'title');
   }
 
   function setMode(next) {
     mode = next;
     document.body.classList.toggle('title', mode === 'title');
+    document.body.classList.toggle('ending', mode === 'ending');
     controls.autoRotate = mode === 'title';
     controls.autoRotateSpeed = 0.5;
     if (mode !== 'playing') { hud.setGuide(''); hud.setArrow(null); }
@@ -196,21 +210,99 @@ async function start() {
   addEventListener('keydown', unlockAudio, { once: true });
   addEventListener('pointerdown', unlockAudio, { once: true });
 
-  function restart() {
+  /** 重开当天。keepSave=true 时保留局内存档（切换天数、读档时用） */
+  function restart({ keepSave = false } = {}) {
+    if (!keepSave) clearDayProgress(day.day);
     chores.restart();
     choreWorld.reset();
     particles.reset();
+    ducks.reset();
+    decor.apply(day.day);
     sfx.setFire(false);
     fireOn = false;
     player.root.position.set(START.x, 0, START.z);
     yaw = Math.PI;
     player.root.rotation.y = yaw;
     stepDist = 0;
+    saveAcc = 0;
     wasFinished = false;
     lastResult = { best, isNew: false, day: day.day, unlockedNext: false, allDone: false, nextDay: false };
     hud.invalidate();
     applyDusk(0);
   }
+
+  /* ---------------- 局内进度存档（刷新 / 切走后回来可以接着做） ---------------- */
+  function saveProgress() {
+    if (mode !== 'playing' || chores.finished) return;
+    saveDayProgress(day.day, {
+      chores: chores.serialize(),
+      world: choreWorld.serialize(),
+      player: {
+        x: +player.root.position.x.toFixed(2),
+        z: +player.root.position.z.toFixed(2),
+        yaw: +yaw.toFixed(3)
+      }
+    });
+  }
+
+  function restoreProgress(saved) {
+    restart({ keepSave: true });
+    chores.restore(saved.chores);
+    choreWorld.restore(saved.world);
+    choreWorld.setCarrying(chores.carrying());
+    fireOn = !!saved.world?.flame;
+    sfx.setFire(fireOn);
+    const p = saved.player;
+    if (p && Number.isFinite(p.x) && Number.isFinite(p.z)) {
+      player.root.position.set(p.x, 0, p.z);
+      yaw = Number.isFinite(p.yaw) ? p.yaw : Math.PI;
+      player.root.rotation.y = yaw;
+    }
+    applyDusk(chores.snapshot().dusk);
+  }
+
+  /** 开始当天：上次做到一半就先读档，否则从头来 */
+  function startDay() {
+    const saved = loadDayProgress(day.day);
+    if (saved) restoreProgress(saved);
+    else restart();
+  }
+
+  /** 切走窗口 / 标签页时自动暂停（并先把进度存下来） */
+  function autoPause() {
+    if (mode !== 'playing' || chores.finished) return;
+    saveProgress();
+    setMode('paused');
+    menus.show('pause');
+  }
+  addEventListener('blur', autoPause);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
+  addEventListener('pagehide', () => saveProgress());
+
+  /* ---------------- 通关结局：镜头绕院子转一圈，配爷爷最后一篇日记 ---------------- */
+  const endingEl = document.getElementById('ending');
+  function startEnding() {
+    endingT = 0;
+    decor.apply(5);                          // 结局一律用年关的院子
+    sfx.setFire(true);
+    setMode('ending');
+    menus.hide();
+    document.getElementById('result').hidden = true;
+    endingEl.hidden = false;
+    endingEl.querySelectorAll('p').forEach((p, i) => { p.style.animationDelay = `${0.5 + i * 1.6}s`; });
+  }
+
+  function stopEnding() {
+    endingEl.hidden = true;
+    setMode('title');
+    loadDay(campaign.current);
+    if (followCam) {
+      camera.position.set(START.x, 2.6, START.z + 4.4);
+      controls.target.set(START.x, 1.25, START.z);
+    }
+    menus.show('title');
+  }
+  document.getElementById('ending-back').onclick = stopEnding;
 
   /* ---------------- 天色：随剩余时间从黄昏走到天黑 ---------------- */
   // 灯笼点光与窗户自发光随天色变亮（先记下基准亮度）
@@ -334,16 +426,19 @@ async function start() {
     pinned: urlQ,
     campaign,
     onStart: () => openDayIntro(),
-    onBegin: () => { restart(); setMode('playing'); menus.hide(); },
+    onBegin: () => { startDay(); setMode('playing'); menus.hide(); },
     onSelectDay: (n) => { campaign.select(n); loadDay(n); menus.sync(); },
     onResume: () => { setMode('playing'); menus.hide(); },
     onRestart: () => { restart(); setMode('playing'); menus.hide(); },
     onQuality: (q) => chooseQuality(q),
     onVolume: (v) => { settings.setVolume(v); sfx.setVolume(v); },
-    onMuted: (m) => { settings.setMuted(m); sfx.setMuted(m); }
+    onMuted: (m) => { settings.setMuted(m); sfx.setMuted(m); },
+    onMusic: (v) => { settings.setMusic(v); sfx.setMusicVolume(v); },
+    onAmbient: (on) => { settings.setAmbient(on); sfx.setAmbient(on); }
   });
 
   applyQualitySetting(urlQ ?? settings.quality, { silent: true });
+  decor.apply(day.day);                 // 标题界面就先把当天的装饰摆上
   setMode('title');
   menus.show('title');
 
@@ -369,10 +464,11 @@ async function start() {
     const playing = mode === 'playing';
     const paused = mode === 'paused';
 
-    /* Esc：暂停 / 继续（结算后不再暂停） */
+    /* Esc：暂停 / 继续（结算后不再暂停）；结局演出时回到标题 */
     if (input.wasPressed('pause')) {
       if (mode === 'playing' && !chores.finished) { setMode('paused'); menus.show('pause'); }
       else if (mode === 'paused') { setMode('playing'); menus.hide(); }
+      else if (mode === 'ending') stopEnding();
     }
 
     if (!paused) for (const m of props.userData.mixers ?? []) m.update(dt);
@@ -417,14 +513,19 @@ async function start() {
       if (input.wasPressed('interact')) {
         for (const ev of chores.interact(pos.x, pos.z)) {
           choreWorld.apply(ev);
+          if (ev.poi === 'ducks') ducks.feed();
           sfx.interact();
           player.playInteract?.();
           if (ev.poi === 'stove') { fireOn = true; sfx.setFire(true); }
           if (guide.firstRun) { guide.finishTutorial(); markTutorialDone(); }
         }
+        saveProgress();
       }
       if (input.wasPressed('restart')) restart();
       if (fireOn && Math.random() < dt * 7) sfx.crackle();
+      // 局内进度定时存档（交互后已经存过一次，这里兜底）
+      saveAcc += dt;
+      if (saveAcc >= 2) { saveAcc = 0; saveProgress(); }
     }
     player.animate(dt, speed);
 
@@ -441,6 +542,7 @@ async function start() {
       const saved = saveBest(snap.result);
       best = saved.best;
       const rec = campaign.record(day.day, snap.result.stars);
+      clearDayProgress(day.day);          // 当天已结算，局内存档作废
       lastResult = {
         best: saved.best, isNew: saved.isNew,
         day: day.day,
@@ -452,8 +554,13 @@ async function start() {
     }
     wasFinished = snap.finished;
 
-    applyDusk(snap.dusk);
-    if (!paused) { choreWorld.update(dt, elapsed); particles.update(dt); }
+    applyDusk(mode === 'ending' ? 1 : snap.dusk);
+    if (!paused) {
+      choreWorld.update(dt, elapsed);
+      particles.update(dt);
+      ducks.update(dt, pos);
+      decor.update(dt);
+    }
 
     /* 目标提示、世界标记、屏幕方向箭头 */
     const showTargets = playing && !snap.finished;
@@ -476,16 +583,39 @@ async function start() {
       hud.setArrow(null);
     }
 
-    hud.render(snap, playing ? chores.promptAt(pos.x, pos.z) : null, chores.fmt, lastResult);
+    if (mode !== 'ending') {
+      hud.render(snap, playing ? chores.promptAt(pos.x, pos.z) : null, chores.fmt, lastResult);
+    }
     input.endFrame();
 
+    /* 结局演出：镜头绕院子慢慢转，红纸屑飘落 */
+    if (mode === 'ending') {
+      endingT += dt;
+      const a = 0.5 + endingT * 0.11;
+      camera.position.set(Math.sin(a) * 15, 7.5, Math.cos(a) * 15 + 1);
+      controls.target.set(0, 1.4, 0.5);
+      if (Math.random() < dt * 5) {
+        particles.spawn({
+          x: (Math.random() - 0.5) * 16, y: 5 + Math.random() * 2, z: (Math.random() - 0.5) * 16,
+          vx: 0.3, vy: -0.55, vz: 0.15, grav: 0, life: 6, size: 0.035, color: 0xd8302a, opacity: 0.9, floor: true
+        });
+      }
+    }
+
     /* 相机跟随 + 避障：目标点跟着角色，保留鼠标拖动环绕 */
-    if (followCam) {
+    if (followCam && mode !== 'ending') {
       offset.subVectors(camera.position, controls.target);
       goal.set(pos.x, 1.25, pos.z);
       controls.target.lerp(goal, 1 - Math.exp(-dt * 10));
       camera.position.copy(controls.target).add(offset);
-      cameraRig.update(dt);
+      if (mode === 'title') {
+        // 标题界面是展示镜头：不做避障（否则会被拉得很近，院里的东西显得巨大），
+        // 只保证环绕半径不小于 4.2 米——这个半径下镜头始终在院内、墙头之上
+        const len = offset.length();
+        if (len > 1e-4) camera.position.copy(controls.target).addScaledVector(offset, Math.max(len, 4.2) / len);
+      } else {
+        cameraRig.update(dt);
+      }
     }
 
     controls.update();
@@ -494,6 +624,9 @@ async function start() {
   window.__ready = true;
   window.__propsFailed = props.userData.failed ?? [];
   window.__game = {
+    scene,                                      // 仅供自动化验证/调试读取
+    camera,
+    controls,
     player: { x: () => player.root.position.x, z: () => player.root.position.z, yaw: () => yaw },
     colliders: boxes.length,
     boxes,                                      // 仅供自动化验证读取
@@ -507,6 +640,12 @@ async function start() {
     markers,
     particles,                                  // 粒子池（spawned 计数供验证读取）
     campaign,                                   // 多日进度
+    decor,                                      // 每日装饰（day / count 供验证读取）
+    ducks,                                      // 鸭子行为（state() 供验证读取）
+    progress: {                                 // 局内进度存档
+      save: () => saveProgress(),
+      has: () => !!loadDayProgress(day.day)
+    },
     get day() { return { day: day.day, title: day.title, tasks: day.tasks, time: day.time }; },
     get playerModel() {                           // 骨骼动画角色是否已载入
       if (!player.model) return null;

@@ -13,7 +13,7 @@ const taskName = (id) => TASKS.find(t => t.id === id)?.name ?? id;
 export function createMenus({
   settings, best, pinned = null, campaign,
   onStart, onResume, onRestart, onBegin, onSelectDay,
-  onQuality, onVolume, onMuted
+  onQuality, onVolume, onMuted, onMusic, onAmbient
 }) {
   const root = $('menus');
   const screens = [...root.querySelectorAll('.screen')];
@@ -49,6 +49,8 @@ export function createMenus({
   function sync() {
     root.querySelectorAll('#set-q button').forEach(b => b.classList.toggle('on', b.dataset.q === settings.quality));
     $('set-vol').value = Math.round(settings.volume * 100);
+    $('set-mus').value = Math.round(settings.music * 100);
+    $('set-amb').checked = settings.ambient;
     $('set-mute').checked = settings.muted;
     const note = $('set-note');
     note.hidden = !urlPinned;
@@ -80,6 +82,8 @@ export function createMenus({
   });
 
   $('set-vol').addEventListener('input', (e) => { onVolume(Number(e.target.value) / 100); });
+  $('set-mus').addEventListener('input', (e) => { onMusic(Number(e.target.value) / 100); });
+  $('set-amb').addEventListener('change', (e) => { onAmbient(e.target.checked); });
   $('set-mute').addEventListener('change', (e) => { onMuted(e.target.checked); });
 
   sync();
@@ -88,11 +92,12 @@ export function createMenus({
     show, hide, sync,
     get current() { return current; },
     setBest(b) { best = b; sync(); },
-    /** 刷新当天日记面板的内容 */
-    setDay(d) {
+    /** 刷新当天日记面板的内容；resume 为 true 时提示"进度已保留" */
+    setDay(d, { resume = false } = {}) {
       $('day-head').textContent = `第 ${d.day} 天 · ${d.title}`;
       $('day-diary').textContent = d.diary;
       $('day-tasks').textContent = `今天的家务：${d.tasks.map(taskName).join('、')}　·　限时 ${mmss(d.time)}`;
+      $('day-resume').hidden = !resume;
     },
     /** 用户手动改过画质后，URL 参数的临时指定就不再适用 */
     clearPinned() { urlPinned = null; sync(); }

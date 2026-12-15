@@ -57,8 +57,9 @@
   #rdetail{margin:0 0 6px;color:#9a8a76;font-size:12.5px}
   #rbest{margin:0 0 6px;color:#e0a05c;font-size:12.5px}
   #rnote{margin:0 0 12px;color:#8fae6a;font-size:12.5px}
-  #next{background:#2b211a;color:#e8d9c0;border:1px solid #4a3728;border-radius:6px;
+  #next,#to-ending{background:#2b211a;color:#e8d9c0;border:1px solid #4a3728;border-radius:6px;
     padding:7px 18px;font:13px system-ui;cursor:pointer;margin-left:8px}
+  #to-ending{background:#c8261c;border-color:#c8261c;color:#fff}
   #again{background:#e0a05c;color:#1a120c;border:0;border-radius:6px;padding:7px 18px;
     font:13px system-ui;cursor:pointer}
 
@@ -86,14 +87,26 @@
   #set-q{display:flex;gap:6px}
   #set-q button{width:auto;margin:0;padding:4px 10px;font-size:12px}
   #set-q button.on{background:#e0a05c;color:#1a120c;border-color:#e0a05c}
-  #set-vol{width:160px}
+  #set-vol,#set-mus{width:160px}
   .screen table{width:100%;border-collapse:collapse;margin:8px 0 14px;text-align:left}
   .screen td{padding:4px 6px;border-bottom:1px solid #2e2723;vertical-align:top}
   .screen td:first-child{color:#e0a05c;white-space:nowrap}
   .screen p.note{margin:0 0 14px;color:#9a8a76;font-size:12.5px;text-align:left}
 
-  /* 标题界面隐藏游戏内 HUD */
+  /* 结局演出 */
+  #ending{position:fixed;inset:0;z-index:25;display:flex;align-items:flex-end;justify-content:center;
+    background:linear-gradient(to top,rgba(8,6,5,.86),rgba(8,6,5,.3) 55%,rgba(8,6,5,0))}
+  #ending .box{max-width:600px;text-align:center;padding:0 24px 46px}
+  #ending h2{margin:0 0 14px;font-size:22px;color:#fff;letter-spacing:3px}
+  #ending p{margin:0 0 10px;font-size:14.5px;line-height:1.9;color:#f0e2c8;
+    opacity:0;animation:endingIn 1.4s ease forwards}
+  #ending button{margin-top:14px;background:#c8261c;color:#fff;border:0;border-radius:6px;
+    padding:8px 22px;font:13px system-ui;cursor:pointer}
+  @keyframes endingIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  /* 标题界面与结局演出时隐藏游戏内 HUD */
   body.title #hud,body.title #tasks,body.title #guide,body.title #prompt,body.title #arrow{display:none}
+  body.ending #hud,body.ending #tasks,body.ending #guide,body.ending #prompt,body.ending #arrow{display:none}
   [hidden]{display:none !important}
 </style>
 </head>
@@ -132,6 +145,7 @@
     <p id="rnote"></p>
     <button id="again">再来一次（R）</button>
     <button id="next" hidden>下一天</button>
+    <button id="to-ending" hidden>看结局</button>
   </div>
 </div>
 
@@ -151,6 +165,7 @@
     <h2 id="day-head"></h2>
     <p class="diary" id="day-diary"></p>
     <p class="note" id="day-tasks"></p>
+    <p class="note" id="day-resume" hidden>上次做到一半，进度已经留着，开始后会接着做。</p>
     <button class="primary" data-act="begin">开始这一天</button>
     <button data-act="back">返回</button>
   </div>
@@ -182,6 +197,8 @@
       </div>
     </div>
     <div class="row"><span>音量</span><input type="range" id="set-vol" min="0" max="100" step="1"></div>
+    <div class="row"><span>配乐音量</span><input type="range" id="set-mus" min="0" max="100" step="1"></div>
+    <div class="row"><span>环境音</span><input type="checkbox" id="set-amb"></div>
     <div class="row"><span>静音</span><input type="checkbox" id="set-mute"></div>
     <p class="note">自动画质会在帧率偏低时逐级降档（高 → 中 → 低）。</p>
     <p class="note" id="set-note" hidden></p>
@@ -194,6 +211,16 @@
     <button data-act="restart">重新开始</button>
     <button data-act="help">操作说明</button>
     <button data-act="settings">设置</button>
+  </div>
+</div>
+
+<div id="ending" hidden>
+  <div class="box">
+    <h2>年三十 · 院子亮堂了</h2>
+    <p>腊月廿九。一早起来，院子扫得干干净净，水缸是满的，灶膛里的火还没灭。</p>
+    <p>鸭子听见动静，摇摇摆摆围过来。门上的春联是昨天贴的，红纸黑字，风一吹就响。</p>
+    <p>这五天，辛苦你了。</p>
+    <button id="ending-back">回到标题</button>
   </div>
 </div>
 
