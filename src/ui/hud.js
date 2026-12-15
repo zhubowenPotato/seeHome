@@ -48,7 +48,7 @@ export function createHud(onRestart, onNext, onEnding) {
       const key = [
         snap.tasks.map(t => t.step).join(','),
         Math.ceil(snap.time),
-        snap.carrying ?? '',
+        snap.holding.join('+'),
         prompt?.text ?? '',
         Math.round((prompt?.t ?? 0) * 100),      // 读条进度（百分比，避免每帧重排）
         snap.finished
@@ -65,8 +65,8 @@ export function createHud(onRestart, onNext, onEnding) {
       $('clockbar').style.width = (snap.time / snap.total * 100).toFixed(1) + '%';
 
       const carry = $('carry');
-      carry.hidden = !snap.carrying;
-      if (snap.carrying) carry.textContent = CARRY_TEXT[snap.carrying] ?? '';
+      carry.hidden = !snap.holding.length;
+      if (snap.holding.length) carry.textContent = snap.holding.map(k => CARRY_TEXT[k] ?? '').join('　');
 
       const p = $('prompt');
       p.hidden = !prompt;

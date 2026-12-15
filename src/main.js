@@ -20,6 +20,7 @@ import { createCameraRig } from './game/cameraRig.js';
 import { createParticles } from './game/particles.js';
 import { createCampaign } from './game/campaign.js';
 import { createDucks } from './game/ducks.js';
+import { createWorkPoses } from './game/workPoses.js';
 import { createDayDecor } from './world/dayDecor.js';
 import { saveDayProgress, loadDayProgress, clearDayProgress } from './game/progress.js';
 
@@ -145,6 +146,8 @@ async function start() {
   } catch (e) {
     console.warn('角色模型加载失败，改用程序化角色：', e.message);
   }
+  // 程序化劳作姿态（提水 / 抱衣 / 添柴）：叠在骨骼动画之上
+  const workPoses = createWorkPoses(player);
 
   const particles = createParticles(scene);
   const choreWorld = createChoreWorld({ yard, player, particles });   // 水缸、灶火、手上的东西
@@ -256,7 +259,7 @@ async function start() {
     restart({ keepSave: true });
     chores.restore(saved.chores);
     choreWorld.restore(saved.world);
-    choreWorld.setCarrying(chores.carrying());
+    choreWorld.setCarrying(chores.holding());
     fireOn = !!saved.world?.flame;
     sfx.setFire(fireOn, choreWorld.firePos);
     const p = saved.player;
@@ -483,6 +486,7 @@ async function start() {
     if (!paused) for (const m of props.userData.mixers ?? []) m.update(dt);
 
     let speed = 0;
+    let workPoi = null;                   // 正在按住读条的交互点（给劳作姿态用）
     if (playing) {
       /* 操控：方向相对相机朝向（结算后冻结移动） */
       const frozen = chores.finished;
@@ -521,7 +525,12 @@ async function start() {
       chores.update(dt);
       const h = chores.hold(dt, pos.x, pos.z, input.held('interact'));
       if (h) {
-        if (h.started) { player.playInteract?.(); workAcc = 0; }
+        workPoi = h.done ? null : h.poiId;
+        if (h.started) {
+          // 添柴有专门的俯身姿态，不再叠加通用交互动作
+          if (h.poiId !== 'stove') player.playInteract?.();
+          workAcc = 0;
+        }
         if (h.done) {
           const ev = h.ev;
           choreWorld.apply(ev);
@@ -534,6 +543,14 @@ async function start() {
           // 读条过程中每隔一会儿给一声轻响
           workAcc += dt;
           if (workAcc >= 0.32) { workAcc = 0; sfx.work(); }
+          // 站着读条时自动转向交互点（自己还在走就不转）
+          if (speed === 0) {
+            const aim = h.poiId === 'stove' ? choreWorld.firePos : h.poi;
+            let d = Math.atan2(aim.x - pos.x, aim.z - pos.z) - yaw;
+            d = Math.atan2(Math.sin(d), Math.cos(d));
+            yaw += d * Math.min(1, dt * 8);
+            player.root.rotation.y = yaw;
+          }
         }
       }
       if (input.wasPressed('restart')) restart();
@@ -543,6 +560,13 @@ async function start() {
       if (saveAcc >= 2) { saveAcc = 0; saveProgress(); }
     }
     player.animate(dt, speed);
+    // 劳作姿态：提水 / 抱衣 / 添柴，叠在动画之上（要在动画之后、手持物更新之前）
+    workPoses.update(dt, {
+      holding: chores.holding(),
+      working: workPoi,
+      firePos: choreWorld.firePos,
+      bundleBox: choreWorld.bundleBox()
+    });
 
     // 标题界面：角色隔一会儿挥个手
     if (mode === 'title') {
@@ -670,6 +694,7 @@ async function start() {
     campaign,                                   // 多日进度
     decor,                                      // 每日装饰（day / count 供验证读取）
     ducks,                                      // 鸭子行为（state() 供验证读取）
+    workPoses,                                  // 劳作姿态（debug() 供验证读取）
     shadow,                                     // 阴影按需更新（frame / updates 供验证读取）
     progress: {                                 // 局内进度存档
       save: () => saveProgress(),

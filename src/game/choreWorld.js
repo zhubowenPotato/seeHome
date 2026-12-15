@@ -285,10 +285,10 @@ export function createChoreWorld({ yard, player, particles = null }) {
     }
   }
 
-  /** 读档后按"手上拿着什么"显示水桶 / 衣服 */
-  function setCarrying(what) {
-    bucket.visible = what === 'bucket';
-    bundle.visible = what === 'bundle';
+  /** 读档后按"手上拿着什么"显示水桶 / 衣服（可以两样都拿着） */
+  function setCarrying(items = []) {
+    bucket.visible = items.includes('bucket');
+    bundle.visible = items.includes('bundle');
     if (bucket.visible) keepBucketUpright();
   }
 
@@ -296,6 +296,8 @@ export function createChoreWorld({ yard, player, particles = null }) {
     group, apply, update, reset, serialize, restore, setCarrying,
     /** 灶口的世界坐标（灶火声做 3D 定位用） */
     firePos: mouth,
+    /** 衣服卷当前的世界包围盒（抱衣姿态要把手放在它外侧）；没抱着时返回 null */
+    bundleBox: () => (bundle.visible ? new THREE.Box3().setFromObject(bundle) : null),
     /** 谷子撒在哪（鸭子会走过去吃） */
     grainCenter: DUCKS,
     /** 仅供自动化验证读取当前表现状态 */

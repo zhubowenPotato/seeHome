@@ -54,7 +54,7 @@ def main():
         def snap():
             return page.evaluate("""() => {
                 const s = window.__game.chores.snapshot();
-                return { time: +s.time.toFixed(1), finished: s.finished, carrying: s.carrying,
+                return { time: +s.time.toFixed(1), finished: s.finished, holding: s.holding,
                          tasks: s.tasks.map(t => t.step + '/' + t.steps), result: s.result };
             }""")
 
@@ -226,28 +226,45 @@ def main():
         check("松手后读条清零且家务没做完", bar() == 0 and steps_key() == before,
               f"bar={bar()} steps {before}→{steps_key()}")
 
-        # 5. 家务全流程（每一步都要按住读条）
+        # 5. 家务全流程（每一步都要按住读条；读条过程中顺带检查劳作姿态）
         for name, x, z in SPOTS:
             page.evaluate(f"()=>window.__game.teleport({x},{z})")
             page.wait_for_timeout(1000)
             pr = prompt()
+            before = steps_key()
+            page.keyboard.down("e")
+            page.wait_for_function("()=>parseFloat(document.getElementById('prompt-fill').style.width||'0')>25",
+                                   timeout=30000)
             if name == "well":
-                page.keyboard.down("e")
-                page.wait_for_timeout(800)
                 w_int = page.evaluate("()=>window.__game.playerModel && window.__game.playerModel.weights") or {}
                 check("交互时播放交互动画", w_int.get("interact", 0) > 0.5, json.dumps(w_int))
                 check("按住时读条进度在涨", bar() > 0, f"bar={bar()}")
-                page.keyboard.up("e")
-                page.wait_for_timeout(400)
-            done = hold_until_step()
-            check(f"交互点 {name} 按住读条后完成", done, str(steps_key()))
+            if name == "stove":
+                wp = page.evaluate("()=>window.__game.workPoses.debug()")
+                check("添柴时上身俯身、双臂前伸", wp["ready"] and wp["weights"]["stove"] > 0.3,
+                      json.dumps(wp, ensure_ascii=False))
+                page.screenshot(path=str(shots / "verify_pose_stove.png"))
+            page.wait_for_function(
+                "prev => window.__game.chores.snapshot().tasks.map(t=>t.step).join(',') !== prev",
+                arg=before, timeout=45000)
+            page.keyboard.up("e")
+            page.wait_for_timeout(1200)
+            check(f"交互点 {name} 按住读条后完成", steps_key() != before, str(steps_key()))
             check(f"交互点 {name} 出现提示", pr is not None and pr.startswith("按住 E"), str(pr))
             if name == "well":
                 check("首次交互后新手引导结束",
                       not page.evaluate("()=>window.__game.guide.firstRun")
                       and page.evaluate("()=>localStorage.getItem('seeHome.tutorial')") == "done")
+                wp = page.evaluate("()=>window.__game.workPoses.debug()")
+                check("提水时右臂垂在身侧", wp["ready"] and wp["weights"]["bucket"] > 0.5,
+                      json.dumps(wp, ensure_ascii=False))
+                page.screenshot(path=str(shots / "verify_pose_bucket.png"))
             if name == "line":
                 page.screenshot(path=str(shots / "verify_mid.png"))
+                wp = page.evaluate("()=>window.__game.workPoses.debug()")
+                check("抱衣时双臂环在胸前", wp["ready"] and wp["weights"]["bundle"] > 0.5,
+                      json.dumps(wp, ensure_ascii=False))
+                page.screenshot(path=str(shots / "verify_pose_bundle.png"))
 
         s = snap()
         w = world()
@@ -326,12 +343,27 @@ def main():
         page.wait_for_timeout(1200)
         check("新一天可以开始游戏", page.evaluate("()=>window.__game.mode") == "playing")
 
-        # 6. 重开（先做一步家务，确认 R 能把进度清掉）
+        # 6. 重开（先做两步家务：水桶和衣服同时拿着；再按 R 确认能清掉）
         page.evaluate("()=>window.__game.teleport(-3.3,1.6)")
         page.wait_for_timeout(1000)
-        hold_until_step()
+        hold_until_step()                                   # 打水
+        page.evaluate("()=>window.__game.teleport(-3.6,5.2)")
+        page.wait_for_timeout(1000)
+        hold_until_step()                                   # 收衣服
         s0 = snap()
         check("新一天可以做家务", any(not t.startswith("0/") for t in s0["tasks"]), str(s0["tasks"]))
+        check("可以同时拿着水桶和衣服", s0["holding"] == ["bucket", "bundle"], str(s0["holding"]))
+        # 姿态权重是渐入的，低帧率下要等它涨上去再读
+        try:
+            page.wait_for_function(
+                "()=>{const w=window.__game.workPoses.debug().weights; return w.bucket>0.5 && w.bundle>0.5;}",
+                timeout=20000)
+        except Exception:
+            pass
+        wp = page.evaluate("()=>window.__game.workPoses.debug()")
+        check("同时拿着两样时两种姿态都生效",
+              wp["weights"]["bucket"] > 0.5 and wp["weights"]["bundle"] > 0.5,
+              json.dumps(wp, ensure_ascii=False))
         page.keyboard.press("r")
         page.wait_for_timeout(1300)
         s = snap()

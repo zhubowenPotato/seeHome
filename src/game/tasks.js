@@ -96,7 +96,7 @@ export function createChores(totalTime = TOTAL_TIME, taskIds = null) {
    * @param {number} x 玩家位置
    * @param {number} z
    * @param {boolean} pressing 交互键是否按着
-   * @returns {null | {t: number, started?: boolean, done?: boolean, ev?: object}}
+   * @returns {null | {t: number, poiId: string, poi: object, started?: boolean, done?: boolean, ev?: object}}
    */
   function hold(dt, x, z, pressing) {
     if (finished || !pressing) { holdKey = null; holdT = 0; return null; }
@@ -107,13 +107,14 @@ export function createChores(totalTime = TOTAL_TIME, taskIds = null) {
     const started = key !== holdKey;
     if (started) { holdKey = key; holdT = 0; }
     holdT += dt;
-    if (holdT < need) return { t: holdT / need, started };
+    const info = { poiId: c.step.poi, poi: c.poi };
+    if (holdT < need) return { ...info, t: holdT / need, started };
     holdKey = null;
     holdT = 0;
     step[c.task.id]++;
     const ev = { taskId: c.task.id, poi: c.step.poi, taskDone: isDone(c.task.id) };
     if (list.every(t => isDone(t.id))) finish('all');
-    return { t: 1, started, done: true, ev };
+    return { ...info, t: 1, started, done: true, ev };
   }
 
   function finish(reason) {
@@ -139,20 +140,21 @@ export function createChores(totalTime = TOTAL_TIME, taskIds = null) {
     if (time <= 0) finish('timeout');
   }
 
-  /** 手上正拿着什么：处于"需要交付"的那一步时才有。 */
-  function carrying() {
+  /** 手上正拿着的东西：处于"需要交付"的那一步时才有；可能同时拿着水桶和衣服 */
+  function holding() {
+    const out = [];
     for (const t of list) {
       const s = currentStep(t.id);
-      if (s?.need) return s.need;
+      if (s?.need && !out.includes(s.need)) out.push(s.need);
     }
-    return null;
+    return out;
   }
 
   function snapshot() {
     return {
       time, total: totalTime, finished, result,
       dusk: 1 - time / totalTime,                       // 0 = 刚开工，1 = 天黑
-      carrying: carrying(),
+      holding: holding(),
       tasks: list.map(t => ({
         id: t.id, name: t.name,
         done: isDone(t.id),
@@ -185,8 +187,8 @@ export function createChores(totalTime = TOTAL_TIME, taskIds = null) {
 
   return {
     update, promptAt, hold, snapshot, restart: reset, fmt, serialize, restore,
-    /** 手上正拿着什么（读档后用来恢复手里的水桶 / 衣服） */
-    carrying,
+    /** 手上正拿着的东西（读档后用来恢复手里的水桶 / 衣服，劳作姿态也靠它） */
+    holding,
     /** 本局是否已结算（结算后主循环会冻结角色移动） */
     get finished() { return finished; },
     /** 仅供自动化验证：直接把剩余时间拨到 t 秒 */
