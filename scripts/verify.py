@@ -67,6 +67,28 @@ def main():
                 return e.hidden ? null : e.textContent;
             }""")
 
+        def bar():
+            """读条进度（百分比）"""
+            return page.evaluate("()=>parseFloat(document.getElementById('prompt-fill').style.width)||0")
+
+        def steps_key():
+            return page.evaluate("()=>window.__game.chores.snapshot().tasks.map(t=>t.step).join(',')")
+
+        def hold_until_step(timeout=45000):
+            """按住 E 直到有一步做完，然后松开；返回这一步是否完成"""
+            before = steps_key()
+            page.keyboard.down("e")
+            ok = True
+            try:
+                page.wait_for_function(
+                    "prev => window.__game.chores.snapshot().tasks.map(t=>t.step).join(',') !== prev",
+                    arg=before, timeout=timeout)
+            except Exception:
+                ok = False
+            page.keyboard.up("e")
+            page.wait_for_timeout(500)
+            return ok
+
         # 1. 启动、标题菜单与 HUD
         check("启动无报错", not errors, "; ".join(errors[:3]))
         check("无 4xx/5xx", not bad, "; ".join(bad[:3]))
@@ -182,26 +204,44 @@ def main():
             check("向西被挡住", col["west"]["x"] > -11.0, str(col["west"]))
             check("没有误挡全院的巨盒", col["big"] == 0, str(col["big"]))
 
-        # 4. 远离交互点按 E 不应有任何效果
+        # 4. 远离交互点按住 E 不应有任何效果
         page.evaluate("()=>window.__game.teleport(0,0)")
         page.wait_for_timeout(800)
-        page.keyboard.press("e")
-        page.wait_for_timeout(800)
+        page.keyboard.down("e")
+        page.wait_for_timeout(1500)
+        page.keyboard.up("e")
+        page.wait_for_timeout(500)
         s = snap()
-        check("无交互点时按 E 无效", prompt() is None and all(t.startswith("0/") for t in s["tasks"]), str(s["tasks"]))
+        check("无交互点时按住 E 无效", prompt() is None and all(t.startswith("0/") for t in s["tasks"]), str(s["tasks"]))
 
-        # 5. 家务全流程
+        # 4b. 按住读条：进度会涨，松手就清零、这一步不算做完
+        page.evaluate("()=>window.__game.teleport(-3.3,1.6)")
+        page.wait_for_timeout(900)
+        page.keyboard.down("e")
+        page.wait_for_function("()=>parseFloat(document.getElementById('prompt-fill').style.width||'0')>5",
+                               timeout=25000)
+        before = steps_key()
+        page.keyboard.up("e")
+        page.wait_for_timeout(800)
+        check("松手后读条清零且家务没做完", bar() == 0 and steps_key() == before,
+              f"bar={bar()} steps {before}→{steps_key()}")
+
+        # 5. 家务全流程（每一步都要按住读条）
         for name, x, z in SPOTS:
             page.evaluate(f"()=>window.__game.teleport({x},{z})")
             page.wait_for_timeout(1000)
             pr = prompt()
-            page.keyboard.press("e")
-            page.wait_for_timeout(450)
             if name == "well":
+                page.keyboard.down("e")
+                page.wait_for_timeout(800)
                 w_int = page.evaluate("()=>window.__game.playerModel && window.__game.playerModel.weights") or {}
                 check("交互时播放交互动画", w_int.get("interact", 0) > 0.5, json.dumps(w_int))
-            page.wait_for_timeout(850)
-            check(f"交互点 {name} 出现提示", pr is not None and pr.startswith("按 E"), str(pr))
+                check("按住时读条进度在涨", bar() > 0, f"bar={bar()}")
+                page.keyboard.up("e")
+                page.wait_for_timeout(400)
+            done = hold_until_step()
+            check(f"交互点 {name} 按住读条后完成", done, str(steps_key()))
+            check(f"交互点 {name} 出现提示", pr is not None and pr.startswith("按住 E"), str(pr))
             if name == "well":
                 check("首次交互后新手引导结束",
                       not page.evaluate("()=>window.__game.guide.firstRun")
@@ -234,8 +274,10 @@ def main():
         a = page.evaluate("()=>window.__game.sfx.stats")
         check("脚步音效已触发", a["steps"] >= 1, json.dumps(a))
         check("交互音效已触发", a["interact"] >= 7, json.dumps(a))
+        check("读条过程音已触发", a["work"] >= 1, json.dumps(a))
         check("灶火音效已触发", a["fire"] >= 1, json.dumps(a))
         check("结算提示音已触发", a["settle"] >= 1, json.dumps(a))
+        check("带 3D 定位的声音已创建", a["spatial"] >= 2, json.dumps(a))
         check("粒子反馈已触发", page.evaluate("()=>window.__game.particles.spawned") > 0,
               str(page.evaluate("()=>window.__game.particles.spawned")))
         check("环境音已启动", a["ambient"] >= 1, json.dumps(a))
@@ -244,6 +286,13 @@ def main():
             check("配乐已播放", a["music"] >= 1, json.dumps(a))
         else:
             print(f"SKIP 配乐检查（AudioContext 状态：{audio_state}）")
+
+        # 阴影按需更新：按画质档位隔帧刷新
+        sh = page.evaluate("()=>window.__game.shadow")
+        every = {"high": 1, "med": 2, "low": 3}[args.quality]
+        check("阴影按画质档位隔帧刷新",
+              sh["updates"] > 0 and sh["updates"] <= sh["frame"] // every + 3,
+              json.dumps(sh))
 
         # 鸭子：喂食后围到谷子边啄食
         duck_state = page.evaluate("()=>window.__game.ducks.state()")
@@ -280,8 +329,7 @@ def main():
         # 6. 重开（先做一步家务，确认 R 能把进度清掉）
         page.evaluate("()=>window.__game.teleport(-3.3,1.6)")
         page.wait_for_timeout(1000)
-        page.keyboard.press("e")
-        page.wait_for_timeout(1200)
+        hold_until_step()
         s0 = snap()
         check("新一天可以做家务", any(not t.startswith("0/") for t in s0["tasks"]), str(s0["tasks"]))
         page.keyboard.press("r")
@@ -315,8 +363,7 @@ def main():
         page.wait_for_timeout(1200)
         page.evaluate("()=>window.__game.teleport(-3.3,1.6)")
         page.wait_for_timeout(1000)
-        page.keyboard.press("e")
-        page.wait_for_timeout(1200)
+        hold_until_step()
         saved = page.evaluate(f"()=>JSON.parse(localStorage.getItem('seeHome.day.{args.day}')||'null')")
         check("局内进度已存档",
               saved is not None and saved.get("chores", {}).get("steps", {}).get("water") == 1,
@@ -360,8 +407,7 @@ def main():
         for (x, z) in [(1.2, 5.6), (4.5, 5.0), (0, 8.6)]:
             page.evaluate(f"()=>window.__game.teleport({x},{z})")
             page.wait_for_timeout(1000)
-            page.keyboard.press("e")
-            page.wait_for_timeout(1200)
+            hold_until_step()
         page.evaluate("()=>window.__game.chores.setTime(0.3)")
         page.wait_for_function("()=>window.__game.chores.finished", timeout=60000)
         page.wait_for_timeout(1500)

@@ -103,7 +103,7 @@ export function createDucks({ objects = [], sfx = null, grain = { x: 1.95, z: 4.
       d.tz = grain.z + Math.sin(a) * 0.32;
       d.state = 'toGrain';
     });
-    sfx?.quack();
+    sfx?.quack({ x: grain.x, y: 0.25, z: grain.z });
   }
 
   function update(dt, playerPos = null) {
@@ -150,7 +150,7 @@ export function createDucks({ objects = [], sfx = null, grain = { x: 1.95, z: 4.
 
         case 'peck':
           d.timer -= dt;
-          if (Math.random() < dt * 0.25) sfx?.quack();
+          if (Math.random() < dt * 0.25) sfx?.quack({ x: d.x, y: 0.25, z: d.z });
           if (d.timer <= 0) {
             // 吃完在谷子边挪两步
             const a = Math.random() * Math.PI * 2;

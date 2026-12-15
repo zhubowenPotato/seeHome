@@ -35,7 +35,7 @@ export function createGuide({ firstRun = false } = {}) {
       if (!n) {
         text = '家务都做完了';
       } else {
-        const keys = first ? '（WASD 走动，靠近后按 E）' : '';
+        const keys = first ? '（WASD 走动，靠近后按住 E）' : '';
         text = `目标：${n.task} —— ${n.verb}（${n.label}，${Math.max(1, Math.round(n.d))} 米）${keys}`;
       }
       return { text, targets, nearest: n };

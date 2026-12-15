@@ -6,12 +6,15 @@
  * 但 stats 计数照常累加，便于自动化验证。
  *
  * 声音分层：
- *   - 事件音：脚步、交互、灶火、结算、鸭叫
+ *   - 事件音：脚步、交互、读条、灶火、结算、鸭叫
  *   - 环境音：风声（低通噪声 + 缓慢起伏）、虫鸣、远处犬吠
  *   - 配乐：五声音阶的拨弦音，缓慢随机游走
+ *
+ * 灶火与鸭叫带 3D 定位（PannerNode），音量随与镜头的距离衰减；
+ * 其余声音是"玩家身边"的，不做定位。
  */
 export function createSfx() {
-  const stats = { steps: 0, interact: 0, fire: 0, settle: 0, ambient: 0, music: 0, quack: 0 };
+  const stats = { steps: 0, interact: 0, fire: 0, settle: 0, ambient: 0, music: 0, quack: 0, work: 0, spatial: 0 };
   let ctx = null;
   let master = null;
   let fire = null;          // 灶火循环节点
@@ -60,6 +63,31 @@ export function createSfx() {
     osc.connect(g).connect(master);
     osc.start(t0);
     osc.stop(t0 + dur + 0.02);
+  }
+
+  /* ---------------- 3D 定位 ---------------- */
+
+  /** 建一个带距离衰减的定位节点；pos 为 {x, y, z}（世界坐标） */
+  function panner(pos) {
+    const p = ctx.createPanner();
+    try { p.panningModel = 'HRTF'; } catch { p.panningModel = 'equalpower'; }
+    p.distanceModel = 'inverse';
+    p.refDistance = 2.5;        // 2.5 米内不衰减
+    p.maxDistance = 40;
+    p.rolloffFactor = 1.4;      // 10 米处大约剩 19% 音量
+    setPos(p, pos);
+    stats.spatial++;
+    return p;
+  }
+
+  function setPos(p, pos) {
+    if (!pos) return;
+    const y = pos.y ?? 0.5;
+    if (p.positionX) {
+      p.positionX.value = pos.x; p.positionY.value = y; p.positionZ.value = pos.z;
+    } else if (p.setPosition) {
+      p.setPosition(pos.x, y, pos.z);
+    }
   }
 
   /* ---------------- 环境音与配乐（常驻背景层） ---------------- */
@@ -210,6 +238,20 @@ export function createSfx() {
       if (ambientGain) ambientGain.gain.value = ambientOn ? 1 : 0;
     },
 
+    /** 每帧调用：把听者放到相机位置（Web Audio 与 three.js 都是 Y 朝上、右手系） */
+    setListener(pos, fwd) {
+      if (!ctx) return;
+      const l = ctx.listener;
+      if (l.positionX) {
+        l.positionX.value = pos.x; l.positionY.value = pos.y; l.positionZ.value = pos.z;
+        l.forwardX.value = fwd.x; l.forwardY.value = fwd.y; l.forwardZ.value = fwd.z;
+        l.upX.value = 0; l.upY.value = 1; l.upZ.value = 0;
+      } else if (l.setPosition) {
+        l.setPosition(pos.x, pos.y, pos.z);
+        l.setOrientation(fwd.x, fwd.y, fwd.z, 0, 1, 0);
+      }
+    },
+
     /** 首次用户手势时调用，解除浏览器的自动播放限制，并启动环境音与配乐 */
     unlock() {
       const c = ensure();
@@ -245,8 +287,15 @@ export function createSfx() {
       tone(880, t0 + 0.07, 0.12, 'triangle', 0.16);
     },
 
-    /** 鸭叫：锯齿波过带通，音高和共振峰一起下滑 */
-    quack() {
+    /** 读条过程中的轻微"笃笃"声 */
+    work() {
+      stats.work++;
+      if (muted || !ensure()) return;
+      tone(300 + Math.random() * 40, ctx.currentTime, 0.05, 'triangle', 0.07);
+    },
+
+    /** 鸭叫：锯齿波过带通，音高和共振峰一起下滑；pos 给了就做 3D 定位 */
+    quack(pos = null) {
       stats.quack++;
       if (muted || !ensure()) return;
       const t0 = ctx.currentTime;
@@ -263,13 +312,14 @@ export function createSfx() {
       g.gain.setValueAtTime(0.0001, t0);
       g.gain.exponentialRampToValueAtTime(0.07, t0 + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
-      osc.connect(bp).connect(g).connect(master);
+      osc.connect(bp).connect(g);
+      if (pos) g.connect(panner(pos)).connect(master); else g.connect(master);
       osc.start(t0);
       osc.stop(t0 + 0.2);
     },
 
-    /** 灶火：低通噪声循环，开/关带淡入淡出 */
-    setFire(on) {
+    /** 灶火：低通噪声循环，开/关带淡入淡出；pos 给了就做 3D 定位 */
+    setFire(on, pos = null) {
       if (on) stats.fire++;
       if (!ensure()) return;
       if (on && !fire) {
@@ -282,20 +332,23 @@ export function createSfx() {
         const g = ctx.createGain();
         g.gain.setValueAtTime(0.0001, ctx.currentTime);
         g.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + 0.6);
-        src.connect(filter).connect(g).connect(master);
+        src.connect(filter).connect(g);
+        const pn = pos ? panner(pos) : null;
+        if (pn) g.connect(pn).connect(master); else g.connect(master);
         src.start();
-        fire = { src, g };
+        fire = { src, g, pn };
       } else if (!on && fire) {
-        const { src, g } = fire;
+        const { src, g, pn } = fire;
         fire = null;
         g.gain.cancelScheduledValues(ctx.currentTime);
         g.gain.setValueAtTime(Math.max(g.gain.value, 0.0001), ctx.currentTime);
         g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.4);
         src.stop(ctx.currentTime + 0.45);
+        if (pn) setTimeout(() => pn.disconnect(), 600);
       }
     },
 
-    /** 灶火噼啪：着着火时由主循环随机触发 */
+    /** 灶火噼啪：着着火时由主循环随机触发（跟着灶火一起定位） */
     crackle() {
       if (muted || !ctx || !fire) return;
       const t0 = ctx.currentTime;
@@ -307,7 +360,8 @@ export function createSfx() {
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.12 + Math.random() * 0.12, t0);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.035);
-      src.connect(filter).connect(g).connect(master);
+      src.connect(filter).connect(g);
+      if (fire.pn) g.connect(fire.pn); else g.connect(master);
       src.start(t0);
     },
 

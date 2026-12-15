@@ -40,6 +40,11 @@ async function start() {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // 阴影按需更新：静态院子不需要每帧重算，按画质档位隔帧刷新（见主循环末尾）
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
+  const SHADOW_EVERY = { high: 1, med: 2, low: 3 };     // 每隔几帧刷新一次阴影
+  const shadow = { frame: 0, updates: 0, dirty: true };
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
 
@@ -180,6 +185,7 @@ async function start() {
   let fireOn = false;
   let stepDist = 0;
   let saveAcc = 0;                    // 局内进度定时存档的计时
+  let workAcc = 0;                    // 读条过程中"笃笃"声的间隔计时
   let endingT = 0;
   let best = loadBest();
   let lastResult = { best: null, isNew: false, day: day.day, unlockedNext: false, allDone: false, nextDay: false };
@@ -218,6 +224,7 @@ async function start() {
     particles.reset();
     ducks.reset();
     decor.apply(day.day);
+    shadow.dirty = true;                     // 场景重置过，阴影重算一次
     sfx.setFire(false);
     fireOn = false;
     player.root.position.set(START.x, 0, START.z);
@@ -251,7 +258,7 @@ async function start() {
     choreWorld.restore(saved.world);
     choreWorld.setCarrying(chores.carrying());
     fireOn = !!saved.world?.flame;
-    sfx.setFire(fireOn);
+    sfx.setFire(fireOn, choreWorld.firePos);
     const p = saved.player;
     if (p && Number.isFinite(p.x) && Number.isFinite(p.z)) {
       player.root.position.set(p.x, 0, p.z);
@@ -284,7 +291,8 @@ async function start() {
   function startEnding() {
     endingT = 0;
     decor.apply(5);                          // 结局一律用年关的院子
-    sfx.setFire(true);
+    shadow.dirty = true;
+    sfx.setFire(true, choreWorld.firePos);
     setMode('ending');
     menus.hide();
     document.getElementById('result').hidden = true;
@@ -349,6 +357,7 @@ async function start() {
     sun.shadow.mapSize.set(quality.shadow, quality.shadow);
     sun.shadow.map?.dispose();
     sun.shadow.map = null;
+    shadow.dirty = true;                     // 阴影贴图换了尺寸，下一帧强制重算
     document.querySelectorAll('#q button').forEach(b => b.classList.toggle('on', b.dataset.q === name));
   }
 
@@ -507,19 +516,25 @@ async function start() {
         player.root.rotation.y = yaw;
       }
 
-      /* 家务：交互、计时 */
+      /* 家务：按住交互读条、计时 */
       elapsed += dt;
       chores.update(dt);
-      if (input.wasPressed('interact')) {
-        for (const ev of chores.interact(pos.x, pos.z)) {
+      const h = chores.hold(dt, pos.x, pos.z, input.held('interact'));
+      if (h) {
+        if (h.started) { player.playInteract?.(); workAcc = 0; }
+        if (h.done) {
+          const ev = h.ev;
           choreWorld.apply(ev);
           if (ev.poi === 'ducks') ducks.feed();
           sfx.interact();
-          player.playInteract?.();
-          if (ev.poi === 'stove') { fireOn = true; sfx.setFire(true); }
+          if (ev.poi === 'stove') { fireOn = true; sfx.setFire(true, choreWorld.firePos); }
           if (guide.firstRun) { guide.finishTutorial(); markTutorialDone(); }
+          saveProgress();
+        } else {
+          // 读条过程中每隔一会儿给一声轻响
+          workAcc += dt;
+          if (workAcc >= 0.32) { workAcc = 0; sfx.work(); }
         }
-        saveProgress();
       }
       if (input.wasPressed('restart')) restart();
       if (fireOn && Math.random() < dt * 7) sfx.crackle();
@@ -619,6 +634,19 @@ async function start() {
     }
 
     controls.update();
+    // 听者跟着镜头走：灶火、鸭叫这些带定位的声音按与镜头的距离衰减
+    camera.getWorldDirection(fwd);
+    sfx.setListener(camera.position, fwd);
+
+    /* 阴影按需更新：高档每帧、中档隔 1 帧、低档隔 2 帧；场景变化时（重开、换天、换画质、结局）强制刷新 */
+    shadow.frame++;
+    const every = SHADOW_EVERY[perf.quality] ?? 1;
+    if (shadow.dirty || shadow.frame % every === 0) {
+      renderer.shadowMap.needsUpdate = true;
+      shadow.dirty = false;
+      shadow.updates++;
+    }
+
     pipeline.composer.render(dt);
   });
   window.__ready = true;
@@ -642,6 +670,7 @@ async function start() {
     campaign,                                   // 多日进度
     decor,                                      // 每日装饰（day / count 供验证读取）
     ducks,                                      // 鸭子行为（state() 供验证读取）
+    shadow,                                     // 阴影按需更新（frame / updates 供验证读取）
     progress: {                                 // 局内进度存档
       save: () => saveProgress(),
       has: () => !!loadDayProgress(day.day)

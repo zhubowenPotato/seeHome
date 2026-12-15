@@ -44,7 +44,9 @@
 
   #prompt{position:fixed;left:50%;bottom:13%;transform:translateX(-50%);z-index:6;
     background:rgba(20,16,14,.82);border:1px solid #e0a05c;color:#fff;border-radius:20px;
-    padding:7px 18px;font-size:14px}
+    padding:7px 18px;font-size:14px;display:flex;flex-direction:column;align-items:center;gap:6px}
+  #prompt-bar{width:130px;height:4px;background:#3a2d24;border-radius:2px;overflow:hidden}
+  #prompt-fill{display:block;height:100%;width:0;background:#e0a05c}
 
   /* 结算 */
   #result{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
@@ -114,7 +116,7 @@
 <canvas id="c"></canvas>
 <div id="hud">
   <b>1995 农家院 · 黄昏</b>　低模几何 + 黄昏光照<br>
-  <span class="dim">WASD / 方向键 移动 · Shift 快走 · E 交互 · Esc 暂停</span>
+  <span class="dim">WASD / 方向键 移动 · Shift 快走 · 按住 E 交互 · Esc 暂停</span>
   <div class="q" id="q">
     <button data-q="low">低</button>
     <button data-q="med">中</button>
@@ -133,7 +135,7 @@
 
 <div id="guide" hidden></div>
 <div id="arrow" hidden><div class="tip">➤</div><div class="dist"></div></div>
-<div id="prompt" hidden></div>
+<div id="prompt" hidden><span id="prompt-text"></span><span id="prompt-bar"><i id="prompt-fill"></i></span></div>
 
 <div id="result" hidden>
   <div class="box">
@@ -175,13 +177,13 @@
     <table>
       <tr><td>W A S D / 方向键</td><td>移动（方向相对镜头）</td></tr>
       <tr><td>Shift</td><td>快走</td></tr>
-      <tr><td>E / 空格</td><td>交互</td></tr>
+      <tr><td>E / 空格</td><td>按住交互（读条，松开就中断）</td></tr>
       <tr><td>R</td><td>重开一局</td></tr>
       <tr><td>Esc</td><td>暂停 / 继续</td></tr>
       <tr><td>鼠标拖动 / 滚轮</td><td>环绕视角 / 缩放</td></tr>
     </table>
     <p class="note">天黑前做完 5 件家务：挑水、收衣服、喂鸭、生火、关院门。
-      走到发光标记处按 E 即可。全部做完越早，星级越高。</p>
+      走到发光标记处按住 E，读条走完才算做完。全部做完越早，星级越高。</p>
     <button data-act="back">返回</button>
   </div>
 

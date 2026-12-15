@@ -20,16 +20,16 @@ export const POI = {
 
 export const TASKS = [
   { id: 'water',   name: '挑水',   steps: [
-    { poi: 'well', verb: '打水', carry: 'bucket' },
-    { poi: 'vat',  verb: '把水倒进水缸', need: 'bucket' }
+    { poi: 'well', verb: '打水', carry: 'bucket', hold: 1.2 },
+    { poi: 'vat',  verb: '把水倒进水缸', need: 'bucket', hold: 1.0 }
   ] },
   { id: 'clothes', name: '收衣服', steps: [
-    { poi: 'line', verb: '收下衣服', carry: 'bundle' },
-    { poi: 'door', verb: '把衣服送进屋', need: 'bundle' }
+    { poi: 'line', verb: '收下衣服', carry: 'bundle', hold: 1.2 },
+    { poi: 'door', verb: '把衣服送进屋', need: 'bundle', hold: 0.8 }
   ] },
-  { id: 'feed',  name: '喂鸭',   steps: [{ poi: 'ducks', verb: '撒谷子喂鸭' }] },
-  { id: 'fire',  name: '生火',   steps: [{ poi: 'stove', verb: '添柴生火' }] },
-  { id: 'gate',  name: '关院门', steps: [{ poi: 'gate',  verb: '关上院门' }] }
+  { id: 'feed',  name: '喂鸭',   steps: [{ poi: 'ducks', verb: '撒谷子喂鸭', hold: 1.0 }] },
+  { id: 'fire',  name: '生火',   steps: [{ poi: 'stove', verb: '添柴生火', hold: 1.5 }] },
+  { id: 'gate',  name: '关院门', steps: [{ poi: 'gate',  verb: '关上院门', hold: 1.2 }] }
 ];
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -40,6 +40,8 @@ const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(
  */
 export function createChores(totalTime = TOTAL_TIME, taskIds = null) {
   let time, finished, result, step;
+  let holdKey = null;      // 正在按住的那一步（"任务 id:交互点"）
+  let holdT = 0;           // 已经按住多久（秒）
 
   const list = taskIds ? TASKS.filter(t => taskIds.includes(t.id)) : TASKS;
   const taskOf = (id) => list.find(t => t.id === id);
@@ -54,6 +56,8 @@ export function createChores(totalTime = TOTAL_TIME, taskIds = null) {
     finished = false;
     result = null;
     step = Object.fromEntries(list.map(t => [t.id, 0]));
+    holdKey = null;
+    holdT = 0;
   }
   reset();
 
@@ -70,20 +74,46 @@ export function createChores(totalTime = TOTAL_TIME, taskIds = null) {
     return out.sort((a, b) => a.d - b.d);
   }
 
+  /** 当前能交互的那一步（提示文案 + 已经按住多少） */
   function promptAt(x, z) {
     if (finished) return null;
     const c = candidates(x, z)[0];
-    return c ? { taskId: c.task.id, poi: c.step.poi, text: `按 E ${c.step.verb}` } : null;
+    if (!c) return null;
+    const need = c.step.hold ?? 0.8;
+    return {
+      taskId: c.task.id,
+      poi: c.step.poi,
+      text: `按住 E ${c.step.verb}`,
+      t: `${c.task.id}:${c.step.poi}` === holdKey ? Math.min(1, holdT / need) : 0
+    };
   }
 
-  function interact(x, z) {
-    if (finished) return [];
+  /**
+   * 按住交互：按住交互键并站在范围内时进度累加，读满才算完成这一步；
+   * 松手、走开或换到别的一步都会清零重来。
+   *
+   * @param {number} dt
+   * @param {number} x 玩家位置
+   * @param {number} z
+   * @param {boolean} pressing 交互键是否按着
+   * @returns {null | {t: number, started?: boolean, done?: boolean, ev?: object}}
+   */
+  function hold(dt, x, z, pressing) {
+    if (finished || !pressing) { holdKey = null; holdT = 0; return null; }
     const c = candidates(x, z)[0];
-    if (!c) return [];
+    if (!c) { holdKey = null; holdT = 0; return null; }
+    const key = `${c.task.id}:${c.step.poi}`;
+    const need = c.step.hold ?? 0.8;
+    const started = key !== holdKey;
+    if (started) { holdKey = key; holdT = 0; }
+    holdT += dt;
+    if (holdT < need) return { t: holdT / need, started };
+    holdKey = null;
+    holdT = 0;
     step[c.task.id]++;
     const ev = { taskId: c.task.id, poi: c.step.poi, taskDone: isDone(c.task.id) };
     if (list.every(t => isDone(t.id))) finish('all');
-    return [ev];
+    return { t: 1, started, done: true, ev };
   }
 
   function finish(reason) {
@@ -148,11 +178,13 @@ export function createChores(totalTime = TOTAL_TIME, taskIds = null) {
     }
     finished = false;
     result = null;
+    holdKey = null;
+    holdT = 0;
     return true;
   }
 
   return {
-    update, promptAt, interact, snapshot, restart: reset, fmt, serialize, restore,
+    update, promptAt, hold, snapshot, restart: reset, fmt, serialize, restore,
     /** 手上正拿着什么（读档后用来恢复手里的水桶 / 衣服） */
     carrying,
     /** 本局是否已结算（结算后主循环会冻结角色移动） */

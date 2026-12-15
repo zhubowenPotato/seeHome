@@ -50,6 +50,7 @@ export function createHud(onRestart, onNext, onEnding) {
         Math.ceil(snap.time),
         snap.carrying ?? '',
         prompt?.text ?? '',
+        Math.round((prompt?.t ?? 0) * 100),      // 读条进度（百分比，避免每帧重排）
         snap.finished
       ].join('|');
       if (key === lastKey) return;
@@ -69,7 +70,10 @@ export function createHud(onRestart, onNext, onEnding) {
 
       const p = $('prompt');
       p.hidden = !prompt;
-      if (prompt) p.textContent = prompt.text;
+      if (prompt) {
+        $('prompt-text').textContent = prompt.text;
+        $('prompt-fill').style.width = ((prompt.t ?? 0) * 100).toFixed(0) + '%';
+      }
 
       if (snap.finished && snap.result) showResult(snap.result, fmt, extra);
       else $('result').hidden = true;

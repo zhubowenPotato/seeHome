@@ -45,8 +45,10 @@ export function createInput(target = window) {
       };
     },
     get running() { return any(KEYS.run); },
-    /** 本帧是否刚按下（交互 / 重开） */
+    /** 本帧是否刚按下（重开 / 暂停） */
     wasPressed(action) { return KEYS[action].some(c => pressed.has(c)); },
+    /** 当前是否按住（按住交互读条用） */
+    held(action) { return any(KEYS[action]); },
     /** 每帧末尾调用，清掉"刚按下"状态 */
     endFrame() { pressed.clear(); },
     dispose() {

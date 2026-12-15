@@ -294,6 +294,8 @@ export function createChoreWorld({ yard, player, particles = null }) {
 
   return {
     group, apply, update, reset, serialize, restore, setCarrying,
+    /** 灶口的世界坐标（灶火声做 3D 定位用） */
+    firePos: mouth,
     /** 谷子撒在哪（鸭子会走过去吃） */
     grainCenter: DUCKS,
     /** 仅供自动化验证读取当前表现状态 */
