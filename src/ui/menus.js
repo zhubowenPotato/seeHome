@@ -1,13 +1,10 @@
 import { TASKS } from '../game/tasks.js';
+import { $, stars, mmss } from '../core/util.js';
 
 /**
  * 菜单：标题 / 操作说明 / 设置 / 暂停 / 当天日记。
  * 只管 DOM 与交互，游戏状态由 main.js 通过回调驱动。
  */
-const $ = (id) => document.getElementById(id);
-
-const stars = (n) => '★'.repeat(n) + '☆'.repeat(Math.max(0, 3 - n));
-const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const taskName = (id) => TASKS.find(t => t.id === id)?.name ?? id;
 
 export function createMenus({
@@ -33,19 +30,6 @@ export function createMenus({
     root.hidden = true;
   }
 
-  function renderDays() {
-    const box = $('days');
-    box.innerHTML = campaign.total ? Array.from({ length: campaign.total }, (_, i) => {
-      const n = i + 1;
-      const locked = !campaign.isUnlocked(n);
-      const s = campaign.starsOf(n);
-      const label = locked ? `第${n}天 未解锁` : `第${n}天 ${stars(s)}`;
-      return `<button data-day="${n}" class="${n === campaign.current ? 'on' : ''}"${locked ? ' disabled' : ''}>${label}</button>`;
-    }).join('') : '';
-    const d = campaign.day(campaign.current);
-    $('day-title').textContent = `第 ${d.day} 天 · ${d.title}`;
-  }
-
   function sync() {
     root.querySelectorAll('#set-q button').forEach(b => b.classList.toggle('on', b.dataset.q === settings.quality));
     $('set-vol').value = Math.round(settings.volume * 100);
@@ -58,33 +42,38 @@ export function createMenus({
     $('best').textContent = best
       ? `最佳成绩：${stars(best.stars)} · 用时 ${mmss(best.used)}`
       : '还没有成绩，做完一局来看看';
-    renderDays();
+    // 天数按钮：已解锁可点并显示星级，未解锁置灰
+    $('days').innerHTML = Array.from({ length: campaign.total }, (_, i) => {
+      const n = i + 1;
+      const locked = !campaign.isUnlocked(n);
+      const label = locked ? `第${n}天 未解锁` : `第${n}天 ${stars(campaign.starsOf(n))}`;
+      return `<button data-day="${n}" class="${n === campaign.current ? 'on' : ''}"${locked ? ' disabled' : ''}>${label}</button>`;
+    }).join('');
+    const d = campaign.day(campaign.current);
+    $('day-title').textContent = `第 ${d.day} 天 · ${d.title}`;
   }
 
   root.addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-act]');
-    if (btn) {
-      switch (btn.dataset.act) {
-        case 'start':   onStart(); break;
-        case 'resume':  onResume(); break;
-        case 'restart': onRestart(); break;
-        case 'begin':   onBegin(); break;
-        case 'help':    show('help', current); break;
-        case 'settings':show('settings', current); break;
-        case 'back':    show(backTo); break;
-      }
+    const t = e.target;
+    const act = t.closest('button[data-act]');
+    if (act) {
+      const acts = {
+        start: onStart, resume: onResume, restart: onRestart, begin: onBegin,
+        help: () => show('help', current), settings: () => show('settings', current), back: () => show(backTo)
+      };
+      acts[act.dataset.act]?.();
       return;
     }
-    const dayBtn = e.target.closest('#days button[data-day]');
+    const dayBtn = t.closest('#days button[data-day]');
     if (dayBtn && !dayBtn.disabled) { onSelectDay(Number(dayBtn.dataset.day)); return; }
-    const q = e.target.closest('#set-q button[data-q]');
+    const q = t.closest('#set-q button[data-q]');
     if (q) { onQuality(q.dataset.q); sync(); }
   });
 
-  $('set-vol').addEventListener('input', (e) => { onVolume(Number(e.target.value) / 100); });
-  $('set-mus').addEventListener('input', (e) => { onMusic(Number(e.target.value) / 100); });
-  $('set-amb').addEventListener('change', (e) => { onAmbient(e.target.checked); });
-  $('set-mute').addEventListener('change', (e) => { onMuted(e.target.checked); });
+  $('set-vol').addEventListener('input', (e) => onVolume(Number(e.target.value) / 100));
+  $('set-mus').addEventListener('input', (e) => onMusic(Number(e.target.value) / 100));
+  $('set-amb').addEventListener('change', (e) => onAmbient(e.target.checked));
+  $('set-mute').addEventListener('change', (e) => onMuted(e.target.checked));
 
   sync();
 

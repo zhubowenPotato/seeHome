@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clamp, turnToward } from '../core/util.js';
 
 /**
  * 鸭子的程序化行为：闲逛、给玩家让路、喂食后围到谷子边啄食。
@@ -10,13 +11,6 @@ import * as THREE from 'three';
 
 const Y = new THREE.Vector3(0, 1, 0);
 const AREA = { minX: 0.2, maxX: 3.0, minZ: 3.2, maxZ: 6.2 };   // 鸭子能走的安全范围
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-
-function turnToward(cur, target, maxStep) {
-  let d = target - cur;
-  d = Math.atan2(Math.sin(d), Math.cos(d));
-  return cur + Math.max(-maxStep, Math.min(maxStep, d));
-}
 
 /** 模型的前向（嘴相对髋部的方向）对应多大的偏航角；找不到骨骼就假设朝 +Z */
 function forwardYaw(obj) {
@@ -106,11 +100,13 @@ export function createDucks({ objects = [], sfx = null, grain = { x: 1.95, z: 4.
     sfx?.quack({ x: grain.x, y: 0.25, z: grain.z });
   }
 
+  /** @returns {boolean} 这一帧有没有鸭子在位移（决定要不要重算阴影；原地摇摆不算） */
   function update(dt, playerPos = null) {
+    let moved = false;
     for (const d of ducks) {
       d.t += dt;
       let walking = false;
-
+      const px = d.x, pz = d.z;
       // 玩家靠得太近就让开（正在啄食时顾不上）
       if (playerPos && d.state !== 'peck') {
         const dx = d.x - playerPos.x, dz = d.z - playerPos.z;
@@ -170,7 +166,9 @@ export function createDucks({ objects = [], sfx = null, grain = { x: 1.95, z: 4.
       // 低头时把身体垫高一点，让嘴尖刚好碰到地面而不是扎进去
       d.holder.position.set(d.x, bob + d.pitch * 0.12, d.z);
       d.holder.rotation.set(d.pitch, d.yaw, roll);
+      if (Math.abs(d.x - px) + Math.abs(d.z - pz) > 1e-4) moved = true;
     }
+    return moved;
   }
 
   return {

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GATE_OPEN } from '../world/courtyard.js';
+import { mat, cyl, tor, disc, group, instanced, xform } from '../world/kit.js';
 
 /**
  * 家务循环的场景侧表现：水缸、手里提的桶/衣服、灶火、撒出去的谷子、院门开合，
@@ -8,36 +9,30 @@ import { GATE_OPEN } from '../world/courtyard.js';
  */
 export function createChoreWorld({ yard, player, particles = null }) {
   const refs = yard.userData.refs;
-  const group = new THREE.Group();
-  group.name = 'chores';
+  const root = new THREE.Group();
+  root.name = 'chores';
 
-  const wood = new THREE.MeshStandardMaterial({ color: 0x6a4a2e, roughness: 0.85 });
-  const ceramic = new THREE.MeshStandardMaterial({ color: 0x3b2a22, roughness: 0.45, side: THREE.DoubleSide });
-  const cloth = new THREE.MeshStandardMaterial({ color: 0x4d6a94, roughness: 0.95 });
-  const waterMat = new THREE.MeshStandardMaterial({ color: 0x2a3d4a, roughness: 0.15, metalness: 0.1 });
+  const wood = mat(0x6a4a2e, { roughness: 0.85 });
+  const ceramic = mat(0x3b2a22, { roughness: 0.45, side: THREE.DoubleSide });
+  const cloth = mat(0x4d6a94, { roughness: 0.95 });
+  const waterMat = mat(0x2a3d4a, { roughness: 0.15, metalness: 0.1 });
 
   const WELL = { x: -4.6, y: 0.95, z: 1.6 };
   const DUCKS = { x: 1.95, z: 4.9 };
   const WATER_TOP = 0.62;
 
   /* ---------------- 水缸（灶台西侧） ---------------- */
-  const vat = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.36, 0.78, 28, 1, true), ceramic);
-  body.position.y = 0.39;
-  const bottom = new THREE.Mesh(new THREE.CircleGeometry(0.36, 28), ceramic);
-  bottom.rotation.x = -Math.PI / 2;
-  bottom.position.y = 0.01;
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.035, 10, 28), ceramic);
-  rim.rotation.x = Math.PI / 2;
-  rim.position.y = 0.78;
-  const water = new THREE.Mesh(new THREE.CircleGeometry(0.43, 28), waterMat);
-  water.rotation.x = -Math.PI / 2;
-  water.position.y = WATER_TOP;
+  const water = disc(0.43, waterMat, 0, WATER_TOP, 0, 28);
   water.visible = false;
-  vat.add(body, bottom, rim, water);
+  const vat = group(
+    cyl(0.46, 0.36, 0.78, ceramic, 0, 0.39, 0, 28, true),
+    disc(0.36, ceramic, 0, 0.01, 0, 28),
+    tor(0.46, 0.035, ceramic, 0, 0.78, 0, 10, 28),
+    water
+  );
   vat.position.set(3.6, 0, 6.9);
   vat.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  group.add(vat);
+  root.add(vat);
 
   /* ---------------- 灶火 ---------------- */
   refs.stove.updateWorldMatrix(true, false);
@@ -47,34 +42,28 @@ export function createChoreWorld({ yard, player, particles = null }) {
   fireLight.position.copy(mouth);
   const flame = new THREE.Mesh(
     new THREE.SphereGeometry(0.13, 16, 12),
-    new THREE.MeshStandardMaterial({ color: 0x1a0d06, emissive: 0xff7a22, emissiveIntensity: 3.2 })
+    mat(0x1a0d06, { emissive: 0xff7a22, emissiveIntensity: 3.2 })
   );
   flame.position.copy(mouth);
   flame.visible = false;
-  group.add(fireLight, flame);
+  root.add(fireLight, flame);
 
-  /* ---------------- 谷子（喂鸭） ---------------- */
-  const grain = new THREE.Group();
-  const grainMat = new THREE.MeshStandardMaterial({ color: 0xd9b24a, roughness: 0.8 });
-  for (let i = 0; i < 22; i++) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 5), grainMat);
-    m.position.set(DUCKS.x + (Math.random() - 0.5) * 1.7, 0.022, DUCKS.z + (Math.random() - 0.5) * 1.7);
-    grain.add(m);
-  }
+  /* ---------------- 谷子（喂鸭）：22 粒合成一个 InstancedMesh ---------------- */
+  const grain = instanced(
+    new THREE.SphereGeometry(0.022, 6, 5), mat(0xd9b24a, { roughness: 0.8 }),
+    Array.from({ length: 22 }, () =>
+      xform(DUCKS.x + (Math.random() - 0.5) * 1.7, 0.022, DUCKS.z + (Math.random() - 0.5) * 1.7))
+  );
+  grain.castShadow = false;
   grain.visible = false;
-  group.add(grain);
+  root.add(grain);
 
   /* ---------------- 手上的东西（挂在角色身上） ---------------- */
-  const bucket = new THREE.Group();
-  const bBody = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.105, 0.22, 18, 1, true), wood);
-  bBody.material.side = THREE.DoubleSide;
-  const bBottom = new THREE.Mesh(new THREE.CircleGeometry(0.105, 18), wood);
-  bBottom.rotation.x = -Math.PI / 2;
-  bBottom.position.y = -0.11;
-  const bWater = new THREE.Mesh(new THREE.CircleGeometry(0.12, 18), waterMat);
-  bWater.rotation.x = -Math.PI / 2;
-  bWater.position.y = 0.06;
-  bucket.add(bBody, bBottom, bWater);
+  const bucket = group(
+    cyl(0.13, 0.105, 0.22, wood, 0, 0, 0, 18, true),
+    disc(0.105, wood, 0, -0.11, 0, 18),
+    disc(0.12, waterMat, 0, 0.06, 0, 18)
+  );
   bucket.traverse(o => { if (o.isMesh) o.castShadow = true; });
   bucket.visible = false;
 
@@ -84,20 +73,10 @@ export function createChoreWorld({ yard, player, particles = null }) {
 
   // 有骨骼模型时挂在手腕 / 胸口骨骼上（会跟着动作走），否则退回角色根节点的固定偏移
   const { hand, chest } = player.anchors ?? {};
-  if (hand) {
-    hand.add(bucket);
-    bucket.position.set(0, -0.34, 0.06);            // 手腕骨骼局部坐标（模型未缩放前的单位）
-  } else {
-    player.root.add(bucket);
-    bucket.position.set(-0.33, 0.42, 0.1);          // 右手提桶
-  }
-  if (chest) {
-    chest.add(bundle);
-    bundle.position.set(0, 0.06, 0.3);              // 胸口骨骼局部坐标
-  } else {
-    player.root.add(bundle);
-    bundle.position.set(0, 1.02, 0.24);             // 抱在胸前
-  }
+  if (hand) { hand.add(bucket); bucket.position.set(0, -0.34, 0.06); }
+  else { player.root.add(bucket); bucket.position.set(-0.33, 0.42, 0.1); }
+  if (chest) { chest.add(bundle); bundle.position.set(0, 0.06, 0.3); }
+  else { player.root.add(bundle); bundle.position.set(0, 1.02, 0.24); }
 
   /* ---------------- 院门与晾衣绳 ---------------- */
   const leaves = refs.gate.userData.leaves;
@@ -126,6 +105,7 @@ export function createChoreWorld({ yard, player, particles = null }) {
   }
 
   function apply(ev) {
+    const p = player.root.position;
     switch (ev.poi) {
       case 'well':
         bucket.visible = true;
@@ -149,7 +129,6 @@ export function createChoreWorld({ yard, player, particles = null }) {
       case 'ducks': {
         grain.visible = false;
         grainDelay = 0.45;
-        const p = player.root.position;
         for (let i = 0; i < 14; i++) {
           const a = Math.random() * Math.PI * 2;
           particles?.spawn({
@@ -173,12 +152,14 @@ export function createChoreWorld({ yard, player, particles = null }) {
     }
   }
 
-  /** @param {number} t 秒（用于灶火闪烁） */
+  /** @param {number} t 秒（用于灶火闪烁）; @returns {boolean} 这一帧有没有几何体在动（决定要不要重算阴影） */
   function update(dt, t) {
     keepBucketUpright();
     const k = 1 - Math.exp(-dt * 4);
+    const before = leaves[0].rotation.y + leaves[1].rotation.y;
     leaves[0].rotation.y += (gateTarget - leaves[0].rotation.y) * k;
     leaves[1].rotation.y += (-gateTarget - leaves[1].rotation.y) * k;
+    let moved = Math.abs(leaves[0].rotation.y + leaves[1].rotation.y - before) > 1e-4;
 
     if (fireOn) {
       const f = 0.85 + 0.15 * Math.sin(t * 17) * Math.sin(t * 7.3);
@@ -210,6 +191,7 @@ export function createChoreWorld({ yard, player, particles = null }) {
       waterTween = Math.min(1, waterTween + dt / 0.6);
       water.position.y = 0.2 + (WATER_TOP - 0.2) * waterTween;
       if (waterTween >= 1) waterTween = null;
+      moved = true;
     }
 
     // 衣物从绳上飞进怀里
@@ -229,12 +211,14 @@ export function createChoreWorld({ yard, player, particles = null }) {
         bundle.visible = true;
         flying = null;
       }
+      moved = true;
     }
 
     if (grainDelay > 0) {
       grainDelay -= dt;
       if (grainDelay <= 0) grain.visible = true;
     }
+    return moved;
   }
 
   function reset() {
@@ -272,7 +256,6 @@ export function createChoreWorld({ yard, player, particles = null }) {
     reset();
     if (!s) return;
     water.visible = !!s.vatWater;
-    water.position.y = WATER_TOP;
     grain.visible = !!s.grain;
     fireOn = !!s.flame;
     flame.visible = fireOn;
@@ -280,8 +263,7 @@ export function createChoreWorld({ yard, player, particles = null }) {
     cloths.forEach((c, i) => { c.visible = s.cloths?.[i] !== false; });
     if (s.gate) {
       gateTarget = 0;
-      leaves[0].rotation.y = 0;
-      leaves[1].rotation.y = 0;
+      leaves[0].rotation.y = leaves[1].rotation.y = 0;
     }
   }
 
@@ -293,7 +275,7 @@ export function createChoreWorld({ yard, player, particles = null }) {
   }
 
   return {
-    group, apply, update, reset, serialize, restore, setCarrying,
+    group: root, apply, update, reset, serialize, restore, setCarrying,
     /** 灶口的世界坐标（灶火声做 3D 定位用） */
     firePos: mouth,
     /** 衣服卷当前的世界包围盒（抱衣姿态要把手放在它外侧）；没抱着时返回 null */

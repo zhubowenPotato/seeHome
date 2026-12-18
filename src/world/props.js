@@ -73,10 +73,12 @@ export async function loadProps(scene) {
       if (it.file === 'duck.glb') {
         // 鸭子交给 game/ducks.js 做程序化行为（那份自带动画片段有问题，不播）
         ducks.push(obj);
+        obj.userData.dynamic = true;                 // 会动，不参与静态合批
       } else if (gltf.animations?.length) {
         const mixer = new THREE.AnimationMixer(obj);
         mixer.clipAction(gltf.animations[0]).play();
         group.userData.mixers = (group.userData.mixers || []).concat(mixer);
+        obj.userData.dynamic = true;
       }
     } catch (e) {
       failed.push(`${it.file}: ${e.message}`);

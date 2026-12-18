@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clamp } from '../core/util.js';
 
 /**
  * 农夫的程序化劳作姿态：提水、抱衣、添柴。
@@ -11,8 +12,6 @@ import * as THREE from 'three';
  *
  * 不依赖任何新的动画片段，全部是运行时算出来的。
  */
-
-const clamp = THREE.MathUtils.clamp;
 
 export function createWorkPoses(player) {
   const model = player.model?.model ?? null;
